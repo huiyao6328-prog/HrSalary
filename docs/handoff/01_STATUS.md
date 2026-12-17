@@ -24,9 +24,14 @@
 - 分支：`claude/acct-b-ui`（從 `claude/stage-a-foundation` 分出）
 - 工作範圍：前端／UI；不改 Supabase 資料庫結構。
 - 目前：實測階段 A 骨架（2026-12-17）。
-  - 已過：`npm install`、`tsc --noEmit`、`npm run build`；登入頁可正常顯示，連線失敗時會顯示錯誤訊息。
-  - 未測：登入、註冊、建立公司（雲端環境網路尚未允許 Supabase 網域）。
-  - 資料庫唯讀檢查：6 張表都已開 RLS；`create_tenant` 等 5 個函式存在；模板 1 筆。
+  - 已過：`npm install`、`tsc --noEmit`、`npm run build`；登入、建立公司、重新整理後仍保持登入、登出都正常。
+  - 建立公司後：建立者自動成為 owner；`tenants`、`tenant_members` 各寫 1 筆稽核紀錄。
+  - RLS 實測：另一個登入使用者看不到這家公司的任何資料（公司、成員、稽核都是 0 筆）。
+  - 測試資料（測完可刪）：帳號 `hrsalary-test@example.com`（用 SQL 直接建立，已驗證；Supabase 不接受 example.com 註冊）、公司「測試公司」代碼 `acctb-test`。
+  - `create_tenant` 只記錄模板 ID，不把模板內容複製成公司設定；符合「模板不等於公司制度」，複製步驟留給階段 B／C。
+  - UI 待改（B 負責）：重複代碼時直接顯示英文資料庫錯誤；名稱、代碼沒有前端檢查。
+  - 雲端環境：已建立 HrSalary 專用環境（允許 Supabase 網域）。
+  - 資料庫檢查（未改結構）：6 張表都已開 RLS；`create_tenant` 等 5 個函式存在；模板 1 筆。
   - 發現（交給帳號 A，B 不改資料庫）：
     1. Supabase 安全檢查 5 項警告：`guard_versioned_config` 沒設 search_path；`audit_trigger` 可被 anon/authenticated 經 RPC 呼叫；`has_tenant_role`、`is_tenant_member`、`create_tenant` 為 SECURITY DEFINER 且開放給 authenticated（後兩者可能是刻意的，需確認）。
     2. 資料庫記錄的 migration 版本是 `20261217160607`，與檔名 `20261217000000` 不一致。
