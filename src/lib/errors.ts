@@ -19,7 +19,7 @@ const RAISED: [RegExp, string][] = [
 const UNIQUE: [RegExp, string][] = [
   [/tenants_slug_key/, "這個代碼已經有公司使用，請換一個。"],
   [/employees_tenant_id_employee_no_key/, "員工編號重複，請換一個。"],
-  [/job_grades_tenant_id_code_version_key/, "這個職級代碼與版本已存在。"],
+  [/job_grades_tenant_id_code_version_key/, "這個職級代碼已經存在；要調整既有職級，請用「建立新版本」。"],
   [/_code_key/, "代碼重複，請換一個。"],
 ];
 
