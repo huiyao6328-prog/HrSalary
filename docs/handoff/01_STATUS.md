@@ -3,12 +3,12 @@
 最後更新：2026-12-17（深夜，帳號 A 自主進行階段 C）
 
 ## 進行中
-- 階段 A、B 已合併進 `main`。
-- 帳號 A：階段 C（制度變數與核准流程、能力、職責與 RACI、KPI、制度檢查）資料庫已完成並套用到 Supabase，分支 `claude/acct-a-stage-c`，**尚未合併 main**，等使用者確認。
+- 階段 A、B、C 已合併進 `main`。
+- 帳號 A：階段 C（制度變數與核准流程、能力、職責與 RACI、KPI、制度檢查）資料庫已完成並套用到 Supabase，已合併進 `main`（使用者指示直接合併；「待使用者確認」清單仍待使用者看過）。
 
 ## 下一步
 1. 帳號 B 依「階段 B 資料表介面」做階段 B 畫面（套用模板按鈕 → 部門／製程 → 職稱／職級 → 職位 → 員工與任職），再依「階段 C 介面」做制度變數、核准、能力、職責、KPI、制度檢查畫面。
-2. 使用者確認「待使用者確認」清單後，合併 `claude/acct-a-stage-c` 進 main。
+2. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
 3. 薪資引擎：等使用者提供公式。
 
 ## 卡住／待確認
@@ -43,7 +43,7 @@
 - 跨公司引用會被資料庫擋下（複合外鍵）。刪除被引用的資料會失敗，畫面請改用停用（is_active）。
 - 錯誤訊息為英文，畫面需轉成中文。
 
-## 階段 C 介面（分支 `claude/acct-a-stage-c`）
+## 階段 C 介面（已在 main）
 **核准流程（所有版本化設定共用）：** 版本化的表有 `policy_variables`、`job_grades`、`kpi_definitions`。
 - `transition_config(p_table, p_id, p_action, p_comment)`：action 為 `submit`、`approve`、`reject`、`activate`、`archive`。**狀態不能直接 update，只能呼叫這個函式**（直接改會報 `status changes must go through transition_config`）。會自動寫入 `approval_records`。
   - submit：draft→pending，owner/admin/hr；**送審前必須已有 effective_from**。
@@ -75,13 +75,13 @@
 
 ## 各帳號分區
 ### 帳號 A
-- 分支：`claude/acct-a-stage-c`
+- 分支：從 `main` 開 `claude/acct-a-*`
 - 工作範圍：資料庫、RLS、版本核准機制、薪資邏輯。
-- 目前：階段 C 資料庫完成並實測；等待使用者確認與薪資公式。
+- 目前：階段 C 資料庫完成並已合併；等待薪資公式。
 
 ### 帳號 B（YAO）
 - 分支：從 `main` 開 `claude/acct-b-*`
 - 工作範圍：前端／UI；不改 Supabase 資料庫結構，需要新欄位就寫在下方「請求」。
 - 雲端環境：已有 HrSalary 專用環境（允許 Supabase 網域），開 HrSalary 工作階段時要選它。
-- 目前：階段 B 畫面（已在 main）。階段 C 的資料庫介面在 `claude/acct-a-stage-c`，合併前要做階段 C 畫面請從該分支分出。
+- 目前：階段 B 畫面（已在 main）。階段 C 的資料庫介面已在 main，可直接從 main 開分支做畫面。
 - 請求給帳號 A：（無）
