@@ -23,7 +23,13 @@ export type FieldDef = {
   format?: (row: Row) => ReactNode;
 };
 
-export type ActiveField = { key: string; on: unknown; off: unknown };
+export type ActiveField = {
+  key: string;
+  on: unknown;
+  off: unknown;
+  /** 狀態與按鈕文字，預設為 使用中／已停用、停用／啟用 */
+  labels?: { on: string; off: string; deactivate: string; activate: string };
+};
 
 type Props = {
   table: string;
@@ -89,6 +95,7 @@ export default function CrudTable({
 
   const listFields = fields.filter((f) => !f.hideInList);
   const formFields = fields.filter((f) => !f.hideInForm);
+  const labels = activeField?.labels ?? { on: "使用中", off: "已停用", deactivate: "停用", activate: "啟用" };
   const isActive = (r: Row) => !activeField || r[activeField.key] === activeField.on;
   const visible = rows.filter((r) => showInactive || isActive(r));
   const inactiveCount = rows.length - rows.filter(isActive).length;
@@ -211,7 +218,7 @@ export default function CrudTable({
         {activeField && inactiveCount > 0 && (
           <label className="muted">
             <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />{" "}
-            顯示已停用（{inactiveCount}）
+            顯示{labels.off}（{inactiveCount}）
           </label>
         )}
       </div>
@@ -275,7 +282,7 @@ export default function CrudTable({
                 {listFields.map((fd) => (
                   <td key={fd.key}>{renderCell(fd, row)}</td>
                 ))}
-                {activeField && <td>{isActive(row) ? <span className="badge ok">使用中</span> : <span className="badge">已停用</span>}</td>}
+                {activeField && <td>{isActive(row) ? <span className="badge ok">{labels.on}</span> : <span className="badge">{labels.off}</span>}</td>}
                 <td className="row-actions">
                   {expandRow && (
                     <button onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}>
@@ -289,7 +296,7 @@ export default function CrudTable({
                       </button>
                       {activeField && (
                         <button onClick={() => toggleActive(row)} disabled={busy}>
-                          {isActive(row) ? "停用" : "啟用"}
+                          {isActive(row) ? labels.deactivate : labels.activate}
                         </button>
                       )}
                     </>
