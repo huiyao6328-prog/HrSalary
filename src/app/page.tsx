@@ -6,6 +6,13 @@ import { supabase } from "@/lib/supabase";
 
 type Tenant = { id: string; name: string; slug: string };
 
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/;
+
+function tenantErrorMessage(error: { code?: string; message: string }) {
+  if (error.code === "23505" && error.message.includes("slug")) return "這個代碼已經有公司使用，請換一個。";
+  return `建立失敗：${error.message}`;
+}
+
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
   const [email, setEmail] = useState("");
@@ -14,6 +21,7 @@ export default function Home() {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -42,12 +50,19 @@ export default function Home() {
   }
 
   async function createTenant() {
+    const trimmedName = name.trim();
+    const trimmedSlug = slug.trim();
+    if (!trimmedName) return setMsg("請輸入公司名稱。");
+    if (!SLUG_PATTERN.test(trimmedSlug))
+      return setMsg("代碼只能用英文小寫、數字和連字號（-），長度 2–40，且開頭與結尾不能是連字號。");
+    setBusy(true);
     const { error } = await supabase.rpc("create_tenant", {
-      p_name: name,
-      p_slug: slug,
+      p_name: trimmedName,
+      p_slug: trimmedSlug,
       p_template_code: "printing_packaging",
     });
-    if (error) setMsg(error.message);
+    setBusy(false);
+    if (error) setMsg(tenantErrorMessage(error));
     else {
       setName("");
       setSlug("");
@@ -90,7 +105,9 @@ export default function Home() {
       <p>
         <input placeholder="代碼（英文小寫，例如 koufu）" value={slug} onChange={(e) => setSlug(e.target.value)} />
       </p>
-      <button onClick={createTenant}>建立（套用印刷包裝模板）</button>
+      <button onClick={createTenant} disabled={busy}>
+        {busy ? "建立中…" : "建立（套用印刷包裝模板）"}
+      </button>
       <p style={{ color: "crimson" }}>{msg}</p>
     </main>
   );
