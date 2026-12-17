@@ -8,6 +8,12 @@ const RAISED: [RegExp, string][] = [
   [/not authenticated/, "請先登入。"],
   [/approved configuration content is immutable/, "已送審或核准的內容不能修改，請建立新版本。"],
   [/invalid status transition/, "不允許的狀態變更。"],
+  [/status changes must go through transition_config/, "狀態不能直接修改，請使用送審、核准等按鈕。"],
+  [/cannot \w+ a record in status/, "目前的狀態不能執行這個動作，請重新整理後再試。"],
+  [/effective_from is required before submit/, "送審前必須先設定生效日。"],
+  [/policy requires a different person to approve/, "公司制度規定不能核准自己建立的版本，請由其他人核准。"],
+  [/an open draft or pending version already exists/, "已經有尚未完成的草稿或待核准版本，請先處理那一版。"],
+  [/record not found/, "找不到這筆資料，可能已被刪除。"],
 ];
 
 const UNIQUE: [RegExp, string][] = [
