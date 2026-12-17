@@ -36,6 +36,17 @@ export default function PositionsPage() {
       {loadError && <p className="error">{loadError}</p>}
       <CrudTable
         table="job_positions"
+        validate={(payload, editingId) => {
+          // 沿著上級往上走，若回到自己就是循環匯報
+          let cur = payload.reports_to_position_id as string | null;
+          const seen = new Set<string>();
+          while (editingId && cur && !seen.has(cur)) {
+            if (cur === editingId) return "直屬上級設定會形成循環匯報（上級的上級最後又回到這個職位），請改選其他職位。";
+            seen.add(cur);
+            cur = rows.find((r) => r.id === cur)?.reports_to_position_id ?? null;
+          }
+          return null;
+        }}
         rows={rows}
         reload={reload}
         addLabel="新增職位"

@@ -37,6 +37,8 @@ type Props = {
   rowActions?: (row: Row) => ReactNode;
   expandRow?: (row: Row) => ReactNode;
   emptyText?: string;
+  /** 存檔前的額外檢查；回傳錯誤訊息表示不能存 */
+  validate?: (payload: Record<string, unknown>, editingId: string | null) => string | null;
 };
 
 type FormState = Record<string, string>;
@@ -75,6 +77,7 @@ export default function CrudTable({
   rowActions,
   expandRow,
   emptyText = "目前沒有資料。",
+  validate,
 }: Props) {
   const tenant = useTenant();
   const [form, setForm] = useState<FormState | null>(null);
@@ -118,6 +121,8 @@ export default function CrudTable({
       if (editingId && fd.createOnly) continue;
       payload[fd.key] = toDbValue(fd, form[fd.key] ?? "");
     }
+    const invalid = validate?.(payload, editingId);
+    if (invalid) return setMsg(invalid);
     setBusy(true);
     const res = editingId
       ? await supabase.from(table).update(payload).eq("id", editingId).eq("tenant_id", tenant.id).select("id")
