@@ -2,16 +2,14 @@
 
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import { dbErrorMessage } from "@/lib/errors";
 
 type Tenant = { id: string; name: string; slug: string };
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/;
 
-function tenantErrorMessage(error: { code?: string; message: string }) {
-  if (error.code === "23505" && error.message.includes("slug")) return "這個代碼已經有公司使用，請換一個。";
-  return `建立失敗：${error.message}`;
-}
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
@@ -31,7 +29,7 @@ export default function Home() {
 
   async function loadTenants() {
     const { data, error } = await supabase.from("tenants").select("id,name,slug").order("created_at");
-    if (error) setMsg(error.message);
+    if (error) setMsg(dbErrorMessage(error));
     else setTenants(data ?? []);
   }
 
@@ -41,12 +39,12 @@ export default function Home() {
 
   async function signIn() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setMsg(error ? error.message : "");
+    setMsg(error ? dbErrorMessage(error) : "");
   }
 
   async function signUp() {
     const { error } = await supabase.auth.signUp({ email, password });
-    setMsg(error ? error.message : "註冊成功，請登入（若啟用信箱驗證，請先到信箱確認）。");
+    setMsg(error ? dbErrorMessage(error) : "註冊成功，請登入（若啟用信箱驗證，請先到信箱確認）。");
   }
 
   async function createTenant() {
@@ -62,7 +60,7 @@ export default function Home() {
       p_template_code: "printing_packaging",
     });
     setBusy(false);
-    if (error) setMsg(tenantErrorMessage(error));
+    if (error) setMsg(dbErrorMessage(error));
     else {
       setName("");
       setSlug("");
@@ -73,7 +71,7 @@ export default function Home() {
 
   if (!session) {
     return (
-      <main>
+      <main className="narrow">
         <h1>HrSalary 登入</h1>
         <p>
           <input placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -82,19 +80,20 @@ export default function Home() {
           <input type="password" placeholder="密碼" value={password} onChange={(e) => setPassword(e.target.value)} />
         </p>
         <button onClick={signIn}>登入</button> <button onClick={signUp}>註冊</button>
-        <p style={{ color: "crimson" }}>{msg}</p>
+        {msg && <p className="error">{msg}</p>}
       </main>
     );
   }
 
   return (
-    <main>
+    <main className="narrow">
       <h1>我的公司</h1>
       <button onClick={() => supabase.auth.signOut()}>登出</button>
-      <ul>
+      <ul className="plain">
+        {tenants.length === 0 && <li className="muted">你還沒有加入任何公司。</li>}
         {tenants.map((t) => (
           <li key={t.id}>
-            {t.name} ({t.slug})
+            <Link href={`/t/${t.id}`}>{t.name}</Link> <span className="muted">({t.slug})</span>
           </li>
         ))}
       </ul>
@@ -108,7 +107,7 @@ export default function Home() {
       <button onClick={createTenant} disabled={busy}>
         {busy ? "建立中…" : "建立（套用印刷包裝模板）"}
       </button>
-      <p style={{ color: "crimson" }}>{msg}</p>
+      {msg && <p className="error">{msg}</p>}
     </main>
   );
 }
