@@ -23,4 +23,10 @@
 ### 帳號 B（YAO）
 - 分支：`claude/acct-b-ui`（從 `claude/stage-a-foundation` 分出）
 - 工作範圍：前端／UI；不改 Supabase 資料庫結構。
-- 目前：已建立分支，等待指派工作。
+- 目前：實測階段 A 骨架（2026-12-17）。
+  - 已過：`npm install`、`tsc --noEmit`、`npm run build`；登入頁可正常顯示，連線失敗時會顯示錯誤訊息。
+  - 未測：登入、註冊、建立公司（雲端環境網路尚未允許 Supabase 網域）。
+  - 資料庫唯讀檢查：6 張表都已開 RLS；`create_tenant` 等 5 個函式存在；模板 1 筆。
+  - 發現（交給帳號 A，B 不改資料庫）：
+    1. Supabase 安全檢查 5 項警告：`guard_versioned_config` 沒設 search_path；`audit_trigger` 可被 anon/authenticated 經 RPC 呼叫；`has_tenant_role`、`is_tenant_member`、`create_tenant` 為 SECURITY DEFINER 且開放給 authenticated（後兩者可能是刻意的，需確認）。
+    2. 資料庫記錄的 migration 版本是 `20261217160607`，與檔名 `20261217000000` 不一致。
