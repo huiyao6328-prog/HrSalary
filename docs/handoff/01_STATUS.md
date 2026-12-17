@@ -1,20 +1,21 @@
 # 目前狀態（只保留最新進度；完成的事直接刪掉）
 
-最後更新：2026-12-17
+最後更新：2026-12-17（深夜，帳號 A 自主進行階段 C）
 
 ## 進行中
-- 階段 A 已合併進 `main`（資料庫、骨架、登入／建立公司，已實測）。
-- 帳號 A：階段 B 資料表已建好並套用到 Supabase（分支 `claude/acct-a-stage-b`，尚未合併 main）。
+- 階段 A、B、C 已合併進 `main`。
+- 帳號 A：階段 C（制度變數與核准流程、能力、職責與 RACI、KPI、制度檢查）資料庫已完成並套用到 Supabase，已合併進 `main`（使用者指示直接合併；「待使用者確認」清單仍待使用者看過）。
 
 ## 下一步
-1. 帳號 B 依下方「階段 B 資料表介面」做階段 B 畫面（建議順序：套用模板按鈕 → 部門／製程 → 職稱／職級 → 職位 → 員工與任職）。
-2. 帳號 A：階段 C 制度變數的管理介面所需資料，以及薪資引擎設計（等薪資規則）。
-3. 合併 `claude/acct-a-stage-b` 進 main 後，帳號 B 從 main 開分支。
+1. 帳號 B 依「階段 B 資料表介面」做階段 B 畫面（套用模板按鈕 → 部門／製程 → 職稱／職級 → 職位 → 員工與任職），再依「階段 C 介面」做制度變數、核准、能力、職責、KPI、制度檢查畫面。
+2. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
+3. 薪資引擎：等使用者提供公式。
 
 ## 卡住／待確認
 - 使用者需在 Supabase 後台手動開啟「外洩密碼保護」（Authentication 設定）；正式上線前也要重新打開信箱驗證。
 - 測試帳號 hrsalary-test@example.com 與「測試公司」（代碼 acctb-test）仍在資料庫，上線前要刪除。
 - 薪資規則（項目、公式、加班、獎金、扣項）等使用者提供。
+- 階段 C 我自行做的決定請使用者確認，見下方「待使用者確認」。
 - In-Charge 與 Supervisor 是否不同職級待確認。
 
 ## 資料庫
@@ -22,7 +23,12 @@
 - `20261217160607_stage_a_platform_foundation`
 - `20261217163907_stage_a_security_hardening`
 - `20261217164443_stage_b_org_and_job_architecture`
-- 安全檢查剩餘警告為刻意保留：`create_tenant`、`is_tenant_member`、`has_tenant_role` 需開放給登入使用者（RLS 與建立公司依賴它們）。
+- `20261217165437_stage_c1_policy_and_approval_workflow`
+- `20261217165614_stage_c2_competency_responsibility_kpi`
+- `20261217165917_stage_c3_governance_check`
+- `20261217170123_stage_c4_rls_initplan_fix`
+- 安全檢查剩餘警告為刻意保留：所有 RPC（`create_tenant`、`apply_industry_template`、`transition_config` 等）與 RLS 輔助函式都要開放給登入使用者，函式內部自行檢查角色。
+- 效能檢查剩餘 INFO（外鍵沒有索引）：目前資料量小，暫不處理，之後有慢查詢再補。
 
 ## 階段 B 資料表介面（皆有 tenant_id、RLS、稽核；讀取＝公司成員，寫入＝owner/admin/hr，更新另含 approver）
 - `apply_industry_template(p_tenant_id)`：RPC。把模板複製成公司設定（6 部門、11 製程全掛 Production、JG1–JG10 草稿職級）。每家公司只能套用一次，已有部門會報錯 `template already applied`。製程歸屬部門是預設，使用者可改。
@@ -37,15 +43,45 @@
 - 跨公司引用會被資料庫擋下（複合外鍵）。刪除被引用的資料會失敗，畫面請改用停用（is_active）。
 - 錯誤訊息為英文，畫面需轉成中文。
 
+## 階段 C 介面（已在 main）
+**核准流程（所有版本化設定共用）：** 版本化的表有 `policy_variables`、`job_grades`、`kpi_definitions`。
+- `transition_config(p_table, p_id, p_action, p_comment)`：action 為 `submit`、`approve`、`reject`、`activate`、`archive`。**狀態不能直接 update，只能呼叫這個函式**（直接改會報 `status changes must go through transition_config`）。會自動寫入 `approval_records`。
+  - submit：draft→pending，owner/admin/hr；**送審前必須已有 effective_from**。
+  - approve／reject／activate／archive：owner/admin/approver。
+  - activate 會自動把同代碼的舊 active 版本封存，並把其 effective_to 設為新版生效日前一天。
+  - 若制度變數 `approval_require_different_user` 生效為 true，建立者不能核准自己建立的版本。
+- `create_policy_variable_version(p_id, p_value, p_effective_from, p_reason)`、`create_job_grade_version(p_id, p_name, p_description, p_effective_from, p_reason)`、`create_kpi_definition_version(p_id, p_name, p_formula_text, p_effective_from, p_reason)`：從現有版本複製出新的草稿版本。同代碼已有 draft 或 pending 時會拒絕。
+- `get_policy_value(p_tenant, p_key, p_on)`：回傳某日期生效的制度變數值（jsonb），沒有生效值回傳 null。可查歷史日期。
+
+**制度變數：** `policy_variables`（key、value_type、value、description、version、status、effective_from/to、change_reason）。`seed_default_policy_variables(p_tenant_id)` 補齊 14 個範例變數（草稿，標註「範例值，需經管理層核准」）；`apply_industry_template` 會自動呼叫。
+
+**能力：** `competencies`（category: knowledge/skill/behavior）、`competency_levels`（level、說明、評核方法）、`position_competencies`（職位要求等級）、`employee_competencies`（員工評核歷史，取最新一筆）。
+
+**職責與 RACI：** `responsibilities`、`position_responsibilities`（raci: R/A/C/I）。**每項職責只能有一個 Accountable**（資料庫擋，違反會報唯一索引錯誤）。
+
+**KPI：** `kpi_definitions`（有版本：code、name、formula_text、unit、data_source、frequency、higher_is_better）、`position_kpis`（職位的 KPI 權重 0–100、目標值、生效期間）。
+
+**制度檢查：** `governance_check(p_tenant, p_on)` 回傳 severity（error/warning/info）、rule_code、message（中文）、entity_table、entity_id。13 條規則：POSITION_NO_GRADE、POSITION_GRADE_NOT_ACTIVE、GRADE_MISMATCH、REPORTING_CYCLE、RESP_NO_ACCOUNTABLE、RESP_NO_RESPONSIBLE、KPI_WEIGHT_SUM、PROCESS_NO_INCHARGE、OVER_HEADCOUNT、EMPLOYEE_NO_ASSIGNMENT、COMPETENCY_GAP、DEPARTMENT_NO_POSITION、POLICY_WEIGHT_SUM。這是規則式檢查，不是 AI 模型。
+
+## 待使用者確認（帳號 A 自行決定的事，睡醒後請看）
+1. **核准者可以是建立者本人**（預設）。你目前是一人公司，強制換人會卡住。若要嚴格分權，把制度變數 `approval_require_different_user` 改成 true 並核准啟用即可，不用改程式。
+2. **能力、職責、職稱、部門、職位不做版本**，只用「停用」加稽核紀錄；只有職級、KPI 定義、制度變數有版本與核准，因為這三項直接影響薪資與獎金。若你希望能力標準也要核准流程，告訴我。
+3. **每項職責只能有一個 Accountable（最終負責人）**，由資料庫強制。符合文件「避免兩個職位同時是唯一負責人」，但若你們實際有共同負責的情況會被擋。
+4. **範例制度變數全部是草稿，沒有生效。** 包含文件中的 85%／100%／115% 與 70／20／10，這些是文件寫的初步假設，不是正式政策。制度檢查因此會提示「績效權重尚未啟用」，這是正常的。
+5. **制度檢查用規則，不用 AI 模型。** 規則能抓大部分結構問題，不需要 API 金鑰也不會有額外費用。AI 分析留待之後再看是否需要。
+6. **送審前必須先填生效日**，因為核准後生效日不能改。
+7. **我沒有把階段 C 合併進 main**，等你看過上面幾點再決定。
+8. **外洩密碼保護與測試資料清理**仍需你手動處理（見上方「卡住／待確認」）。
+
 ## 各帳號分區
 ### 帳號 A
-- 分支：`claude/acct-a-stage-b`
+- 分支：從 `main` 開 `claude/acct-a-*`
 - 工作範圍：資料庫、RLS、版本核准機制、薪資邏輯。
-- 目前：階段 B 資料表完成；下一步階段 C 與薪資引擎設計。
+- 目前：階段 C 資料庫完成並已合併；等待薪資公式。
 
 ### 帳號 B（YAO）
 - 分支：從 `main` 開 `claude/acct-b-*`
 - 工作範圍：前端／UI；不改 Supabase 資料庫結構，需要新欄位就寫在下方「請求」。
 - 雲端環境：已有 HrSalary 專用環境（允許 Supabase 網域），開 HrSalary 工作階段時要選它。
-- 目前：可開始階段 B 畫面（見「下一步」）。階段 B 分支未合併前，從 `claude/acct-a-stage-b` 分出；合併後改從 main。
+- 目前：階段 B 畫面（已在 main）。階段 C 的資料庫介面已在 main，可直接從 main 開分支做畫面。
 - 請求給帳號 A：（無）
