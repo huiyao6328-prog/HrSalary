@@ -106,4 +106,9 @@
 - 測試帳號（都在「測試公司」slug `acctb-test`；密碼不寫進 repo，需要時問使用者）：`hrsalary-test@example.com`（owner）、`hrsalary-viewer@example.com`（viewer，2026-12-18 建立）。
 - 檢視者唯讀已實測（2026-12-18）：14 頁與所有子分頁都看得到資料，但沒有任何可寫的按鈕或下拉選單；直接呼叫 API 新增、修改、刪除、各 RPC、自升 owner 都被 RLS 或函式擋下。
 - 上線前：刪除兩個測試帳號與「測試公司」的測試資料。
-- 請求給帳號 A：目前沒有新的資料庫請求。交接記錄見 `docs/handoff/05_B_TO_A_20261218.md`（請合併本分支進 main）。
+- 請求給帳號 A（2026-12-18）：**成員與角色管理**，完整說明見 `docs/handoff/06_B_TO_A_20261218.md`。
+  1. 權限漏洞（請優先）：`tenant_members` 的 RLS 讓 admin 能把自己升成 owner、降級 owner，也能刪掉最後一位 owner。建議取消直接寫入，改走函式。
+  2. 新增函式：`list_tenant_members`（含 email，只給 owner/admin）、`add_tenant_member`（用 email 加入已註冊使用者）、`set_tenant_member_role`、`remove_tenant_member`。
+  3. 規則：只有 owner 能管理 owner/admin；至少保留一位 owner；異動寫稽核。
+  - 階段 C 交接記錄見 `docs/handoff/05_B_TO_A_20261218.md`（請合併本分支進 main）。
+- 下一步（帳號 B）：等帳號 A 完成上述函式後做「成員與角色管理」畫面；薪資畫面等薪資公式。
