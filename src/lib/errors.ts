@@ -16,6 +16,10 @@ const RAISED: [RegExp, Msg][] = [
   [/effective_from is required before submit/, ["送審前必須先設定生效日。", "Set an effective date before submitting."]],
   [/policy requires a different person to approve/, ["公司制度規定不能核准自己建立的版本，請由其他人核准。", "Company policy requires someone else to approve a version you created."]],
   [/an open draft or pending version already exists/, ["已經有尚未完成的草稿或待核准版本，請先處理那一版。", "A draft or pending version already exists. Finish that one first."]],
+  [/reporting cycle detected/, ["直屬上級關係形成了循環，請檢查上級職位。", "The reporting line would form a cycle. Check the manager position."]],
+  [/employee is not active/, ["這位員工已離職，不能再調職或指派。", "This employee is no longer active, so they can't be transferred or assigned."]],
+  [/position is not active/, ["這個職位已停用，不能指派。", "This position is inactive and can't be assigned."]],
+  [/an assignment already starts on or after the transfer date/, ["已有任職在調職日當天或之後開始，請選更晚的日期。", "An assignment already starts on or after the transfer date. Pick a later date."]],
   [/record not found/, ["找不到這筆資料，可能已被刪除。", "Record not found. It may have been deleted."]],
 ];
 
@@ -23,6 +27,11 @@ const UNIQUE: [RegExp, Msg][] = [
   [/tenants_slug_key/, ["這個代碼已經有公司使用，請換一個。", "This code is already used by another company."]],
   [/employees_tenant_id_employee_no_key/, ["員工編號重複，請換一個。", "This employee number is already in use."]],
   [/job_grades_tenant_id_code_version_key/, ["這個職級代碼已經存在；要調整既有職級，請用「建立新版本」。", "This grade code already exists. To change an existing grade, use \"New version\"."]],
+  [/position_responsibilities_one_accountable/, ["這項責任已經有一位最終負責人（A），一項責任只能有一位。", "This responsibility already has an Accountable (A). Only one is allowed."]],
+  [/position_responsibilities_position_id_responsibility_id_key/, ["這個職位已經分配過這項責任。", "This position already has this responsibility."]],
+  [/position_competencies_position_id_competency_id_key/, ["這個職位已經設定過這項能力需求。", "This position already has a requirement for this competency."]],
+  [/competency_levels_competency_id_level_key/, ["這項能力已經有這個等級的定義。", "This competency already has that level defined."]],
+  [/kpi_definitions_tenant_id_code_version_key/, ["這個 KPI 代碼已經存在；要調整既有 KPI，請用「建立新版本」。", "This KPI code already exists. To change an existing KPI, use \"New version\"."]],
   [/_code_key/, ["代碼重複，請換一個。", "This code is already in use."]],
 ];
 
