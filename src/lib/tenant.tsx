@@ -9,6 +9,10 @@ export type TenantInfo = {
   name: string;
   slug: string;
   role: MemberRole;
+  /** 目前登入者的 user id */
+  userId: string;
+  /** 可管理成員（owner/admin；admin 不能管理 owner/admin） */
+  canManageMembers: boolean;
   /** 可新增、編輯、停用主檔（對應資料庫 insert 權限：owner/admin/hr） */
   canEdit: boolean;
   /** 可核准版本化設定（owner/admin/approver） */
@@ -35,5 +39,6 @@ export function rolePermissions(role: MemberRole) {
   return {
     canEdit: ["owner", "admin", "hr"].includes(role),
     canApprove: ["owner", "admin", "approver"].includes(role),
+    canManageMembers: ["owner", "admin"].includes(role),
   };
 }
