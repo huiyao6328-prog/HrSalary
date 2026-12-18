@@ -8,7 +8,7 @@
 - 帳號 A：階段 C（制度變數與核准流程、能力、職責與 RACI、KPI、制度檢查）資料庫已完成並套用到 Supabase，已合併進 `main`（使用者指示直接合併；「待使用者確認」清單仍待使用者看過）。
 
 ## 下一步
-1. 成員與角色管理：等帳號 A 依 `docs/handoff/06_B_TO_A_20261218.md` 做函式並修 `tenant_members` 權限漏洞，帳號 B 再做畫面。
+1. 帳號 B：做「成員與角色管理」畫面。資料庫函式已完成並套用，用法與錯誤字串見 `docs/handoff/08_A_TO_B_20261218.md`（分支 `claude/acct-a-members`，合併進 main 後可用）。
 2. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
 3. 薪資引擎：等使用者提供公式。
 
@@ -33,6 +33,7 @@
 - `20261218001247_i18n_b_requests_grade_resolution_transfer_cycle`
 - `20261218001607_template_jg6_in_charge`
 - `20261218002004_in_charge_min_grade_rule`
+- `20261218124043_member_management_functions`（成員函式；`tenant_members` 取消直接寫入）
 - 安全檢查剩餘警告為刻意保留：所有 RPC（`create_tenant`、`apply_industry_template`、`transition_config` 等）與 RLS 輔助函式都要開放給登入使用者，函式內部自行檢查角色。
 - 效能檢查剩餘 INFO（外鍵沒有索引）：目前資料量小，暫不處理，之後有慢查詢再補。
 
@@ -106,10 +107,7 @@
 - 測試帳號（都在「測試公司」slug `acctb-test`；密碼不寫進 repo，需要時問使用者）：`hrsalary-test@example.com`（owner）、`hrsalary-viewer@example.com`（viewer，2026-12-18 建立）。
 - 檢視者唯讀已實測（2026-12-18）：14 頁與所有子分頁都看得到資料，但沒有任何可寫的按鈕或下拉選單；直接呼叫 API 新增、修改、刪除、各 RPC、自升 owner 都被 RLS 或函式擋下。
 - 上線前：刪除兩個測試帳號與「測試公司」的測試資料。
-- 請求給帳號 A（2026-12-18）：**成員與角色管理**，完整說明見 `docs/handoff/06_B_TO_A_20261218.md`。
-  1. 權限漏洞（請優先）：`tenant_members` 的 RLS 讓 admin 能把自己升成 owner、降級 owner，也能刪掉最後一位 owner。建議取消直接寫入，改走函式。
-  2. 新增函式：`list_tenant_members`（含 email，只給 owner/admin）、`add_tenant_member`（用 email 加入已註冊使用者）、`set_tenant_member_role`、`remove_tenant_member`。
-  3. 規則：只有 owner 能管理 owner/admin；至少保留一位 owner；異動寫稽核。
+- 請求給帳號 A：成員與角色管理已完成（見 `08_A_TO_B_20261218.md`），目前沒有未完成請求。
   - 階段 C 交接記錄見 `docs/handoff/05_B_TO_A_20261218.md`。
-- 2026-12-18 使用者決定：階段 C 畫面保留帳號 B 的版本（見 `07_B_TO_A_20261218.md`）。帳號 A 的 `claude/acct-a-stage-c-ui` 已先合併進 main，帳號 B 已把 main 併進本分支，5 個重複頁面、`layout.tsx`、`errors.ts` 以帳號 B 版本為準；帳號 A 的 `src/components/VersionWorkflow.tsx` 保留但目前沒有頁面使用。帳號 A 區塊裡「階段 C 畫面」那一行已不適用。成員函式在資料庫和 git 都還沒看到，請帳號 A 確認。
-- 下一步（帳號 B）：等帳號 A 完成上述函式後做「成員與角色管理」畫面；薪資畫面等薪資公式。
+- 2026-12-18 使用者決定：階段 C 畫面保留帳號 B 的版本（見 `07_B_TO_A_20261218.md`）。帳號 A 的 `claude/acct-a-stage-c-ui` 已先合併進 main，帳號 B 已把 main 併進本分支，5 個重複頁面、`layout.tsx`、`errors.ts` 以帳號 B 版本為準；帳號 A 的 `src/components/VersionWorkflow.tsx` 保留但目前沒有頁面使用。帳號 A 區塊裡「階段 C 畫面」那一行已不適用。成員函式已由帳號 A 完成（2026-12-18）。
+- 下一步（帳號 B）：做「成員與角色管理」畫面（函式已完成）；薪資畫面等薪資公式。
