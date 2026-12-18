@@ -99,5 +99,7 @@
     - KPI `/kpis`：KPI 定義（版本化）＋職位 KPI（權重、目標、起訖日；今天有效權重合計不是 100% 會提示）。
     - 制度檢查 `/governance`：呼叫 `governance_check`，依語言顯示 `message`／`message_en`，可選日期，附「前往」連結。
   - `CrudTable` 新增 `fixed`（新增時固定值）與 `allowDelete`（只用在對應表：等級定義、職位需求、員工評定、職位 KPI）。主檔仍只能停用。
-- 尚未做：檢視者（viewer）唯讀畫面未用第二個帳號實測；正式上線前要刪測試公司「測試公司」（slug `acctb-test`）的測試資料。
+- 測試帳號（都在「測試公司」slug `acctb-test`；密碼不寫進 repo，需要時問使用者）：`hrsalary-test@example.com`（owner）、`hrsalary-viewer@example.com`（viewer，2026-12-18 建立）。
+- 檢視者唯讀已實測（2026-12-18）：14 頁與所有子分頁都看得到資料，但沒有任何可寫的按鈕或下拉選單；直接呼叫 API 新增、修改、刪除、各 RPC、自升 owner 都被 RLS 或函式擋下。
+- 上線前：刪除兩個測試帳號與「測試公司」的測試資料。
 - 請求給帳號 A：目前沒有新的資料庫請求。交接記錄見 `docs/handoff/05_B_TO_A_20261218.md`（請合併本分支進 main）。
