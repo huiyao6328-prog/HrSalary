@@ -111,4 +111,5 @@
   2. 新增函式：`list_tenant_members`（含 email，只給 owner/admin）、`add_tenant_member`（用 email 加入已註冊使用者）、`set_tenant_member_role`、`remove_tenant_member`。
   3. 規則：只有 owner 能管理 owner/admin；至少保留一位 owner；異動寫稽核。
   - 階段 C 交接記錄見 `docs/handoff/05_B_TO_A_20261218.md`（請合併本分支進 main）。
+- 2026-12-18 使用者決定：階段 C 畫面保留帳號 B 的版本，`claude/acct-a-stage-c-ui` 不合併（兩邊重複做，見 `07_B_TO_A_20261218.md`）。成員函式在資料庫和 git 都還沒看到，請帳號 A 確認。
 - 下一步（帳號 B）：等帳號 A 完成上述函式後做「成員與角色管理」畫面；薪資畫面等薪資公式。
