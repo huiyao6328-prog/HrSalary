@@ -86,7 +86,7 @@
 - 目前：資料雙語、模板中英對照、帳號 B 的資料庫請求、In-Charge 規則已完成並已合併；薪資引擎等公式。
 
 ### 帳號 B（YAO）
-- 分支：`claude/acct-b-stage-c-ui`（從 `claude/acct-b-stage-b-ui` 分出，已合併 `claude/acct-a-i18n`），**尚未合併 main**。
+- 分支：`claude/acct-b-stage-c-ui`（已合併最新 `main`，可直接合併回 main）。04 號文件的待辦 1–5 都已完成。
 - 工作範圍：前端／UI；不改 Supabase 資料庫結構，需要新欄位就寫在下方「請求」。
 - 雲端環境：已有 HrSalary 專用環境（允許 Supabase 網域），開 HrSalary 工作階段時要選它。
 - 已完成（2026-12-18，皆用測試帳號中英文實測）：
@@ -100,4 +100,4 @@
     - 制度檢查 `/governance`：呼叫 `governance_check`，依語言顯示 `message`／`message_en`，可選日期，附「前往」連結。
   - `CrudTable` 新增 `fixed`（新增時固定值）與 `allowDelete`（只用在對應表：等級定義、職位需求、員工評定、職位 KPI）。主檔仍只能停用。
 - 尚未做：檢視者（viewer）唯讀畫面未用第二個帳號實測；正式上線前要刪測試公司「測試公司」（slug `acctb-test`）的測試資料。
-- 請求給帳號 A：目前沒有新的資料庫請求。
+- 請求給帳號 A：目前沒有新的資料庫請求。交接記錄見 `docs/handoff/05_B_TO_A_20261218.md`（請合併本分支進 main）。
