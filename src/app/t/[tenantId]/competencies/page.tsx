@@ -3,6 +3,7 @@
 import { useState } from "react";
 import CrudTable from "@/components/CrudTable";
 import { currentPrimary } from "@/lib/assign";
+import { gapState } from "@/lib/competency";
 import { useI18n } from "@/lib/i18n";
 import { useTenant } from "@/lib/tenant";
 import { Row, codeName, toOptions, today, useRows } from "@/lib/useRows";
@@ -209,12 +210,7 @@ function GapTable({
     return posReq
       .filter((q) => q.position_id === a.position_id)
       .map((q) => {
-        // 最新一筆仍有效的評定（assessed_on 由新到舊已排序）
-        const latest = empComp.find(
-          (c) => c.employee_id === e.id && c.competency_id === q.competency_id && c.assessed_on <= on && (!c.valid_until || c.valid_until >= on)
-        );
-        const expired = !latest && empComp.some((c) => c.employee_id === e.id && c.competency_id === q.competency_id);
-        const state = !latest ? (expired ? "expired" : "none") : latest.level >= q.required_level ? "ok" : "short";
+        const { state, latest } = gapState(empComp, e.id, q.competency_id, q.required_level, on);
         return { e, a, q, latest, state };
       });
   });

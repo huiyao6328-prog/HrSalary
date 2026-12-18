@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import CrudTable from "@/components/CrudTable";
 import { supabase } from "@/lib/supabase";
@@ -62,7 +63,16 @@ export default function EmployeesPage() {
         defaults={{ hire_date: today() }}
         fields={[
           { key: "employee_no", label: t("員工編號", "Employee no."), required: true },
-          { key: "full_name", label: t("姓名", "Full name"), required: true },
+          {
+            key: "full_name",
+            label: t("姓名", "Full name"),
+            required: true,
+            format: (r) => (
+              <Link href={`/t/${tenant.id}/employees/${r.id}`} title={t("開啟個人頁", "Open profile")}>
+                {r.full_name}
+              </Link>
+            ),
+          },
           { key: "hire_date", label: t("到職日", "Hire date"), type: "date" },
           {
             key: "current_position",
