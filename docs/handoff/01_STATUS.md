@@ -9,12 +9,12 @@
 
 ## 下一步
 1. 帳號 B：讀 `docs/handoff/04_A_TO_B_20261218.md`，改用新的資料庫功能（調職、職級版本、雙語欄位）後，繼續階段 C 畫面。
-2. 帳號 B 的階段 C 畫面：制度變數、核准紀錄、能力、職責 RACI、KPI、制度檢查（資料庫介面見「階段 C 介面」）。
+2. 階段 C 畫面已由帳號 A 做完（分支 `claude/acct-a-stage-c-ui`，使用者指示），帳號 B 不要重做；只需在合併後補強：核准紀錄（`approval_records`）瀏覽畫面、viewer 唯讀實測。
 3. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
 4. 薪資引擎：等使用者提供公式。
 
 ## 卡住／待確認
-- 使用者需在 Supabase 後台手動開啟「外洩密碼保護」（Authentication 設定）；正式上線前也要重新打開信箱驗證。
+- 正式上線前要重新確認 Supabase「Confirm email」信箱驗證已開啟。（外洩密碼保護已開啟並驗證完成。）
 - 測試帳號 hrsalary-test@example.com 與「測試公司」（代碼 acctb-test）仍在資料庫，上線前要刪除。
 - 薪資規則（項目、公式、加班、獎金、扣項）等使用者提供。
 - 階段 C 我自行做的決定請使用者確認，見下方「待使用者確認」。
@@ -83,6 +83,7 @@
 ### 帳號 A
 - 分支：從 `main` 開 `claude/acct-a-*`
 - 工作範圍：資料庫、RLS、版本核准機制、薪資邏輯。
+- 階段 C 畫面（使用者要求由帳號 A 做）：新增 `/t/[tenantId]/` 下的 policies、competencies、responsibilities、kpis、governance 五頁，共用版本審核流程在 `src/components/VersionWorkflow.tsx`；已 `next build` 通過，並用測試帳號實測中英文頁面皆可載入。
 - 目前：資料雙語、模板中英對照、帳號 B 的資料庫請求、In-Charge 規則已完成並已合併；薪資引擎等公式。
 
 ### 帳號 B（YAO）
@@ -95,6 +96,6 @@
   2. 首頁建立公司表單加英文名稱（`create_tenant` 的 `p_name_en`）；總覽頁可加「補齊中英對照」按鈕（`backfill_template_translations`）。
   3. 制度檢查顯示 `message` 或 `message_en`（依介面語言）。
   4. `src/lib/errors.ts` 補新的錯誤對照（清單在 04 號文件第 4 節）。
-  5. 階段 C 畫面：制度變數與核准、能力、職責 RACI、KPI、制度檢查。
+  5. （階段 C 畫面已由帳號 A 完成，見上方「下一步」第 2 項；請改為檢視並微調，不要重做）
 - 尚未實測：檢視者（viewer）唯讀畫面（需要第二個測試帳號）。
 - 請求給帳號 A：（無）
