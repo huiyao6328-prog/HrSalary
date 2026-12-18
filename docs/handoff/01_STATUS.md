@@ -99,7 +99,10 @@
     - KPI `/kpis`：KPI 定義（版本化）＋職位 KPI（權重、目標、起訖日；今天有效權重合計不是 100% 會提示）。
     - 制度檢查 `/governance`：呼叫 `governance_check`，依語言顯示 `message`／`message_en`，可選日期，附「前往」連結。
   - 員工個人頁 `/employees/[employeeId]`（員工列表點姓名進入，唯讀）：基本資料、主要職位／部門／製程／基準日生效職級、任職歷程、製程負責人、能力需求與落差、目前職位的 KPI、RACI 職責；可選基準日。落差與職級解析共用 `src/lib/competency.ts`（與 `COMPETENCY_GAP`、`resolve_job_grade` 同邏輯）。
+  - 總覽儀表板（`src/components/Dashboard.tsx`）：在職員工、在職／編制、待核准、制度檢查錯誤與警告數；待核准清單、制度檢查摘要、未來 30 天異動（任職、製程負責人開始或結束、能力評定到期）。
+  - 組織圖 `/org`：依 `reports_to_position_id` 畫匯報樹，顯示基準日在職者（連到個人頁）、主要任職人數／編制（黃色出缺、紅色超編）、生效職級；可依部門篩選（保留上級鏈）、收合節點。
   - `CrudTable` 新增 `fixed`（新增時固定值）與 `allowDelete`（只用在對應表：等級定義、職位需求、員工評定、職位 KPI）。主檔仍只能停用。
+- 測試公司另有員工 E002 陳小華（2027-01-05 起任 DIE_OP），用來測試儀表板與組織圖。
 - 測試帳號（都在「測試公司」slug `acctb-test`；密碼不寫進 repo，需要時問使用者）：`hrsalary-test@example.com`（owner）、`hrsalary-viewer@example.com`（viewer，2026-12-18 建立）。
 - 檢視者唯讀已實測（2026-12-18）：14 頁與所有子分頁都看得到資料，但沒有任何可寫的按鈕或下拉選單；直接呼叫 API 新增、修改、刪除、各 RPC、自升 owner 都被 RLS 或函式擋下。
 - 上線前：刪除兩個測試帳號與「測試公司」的測試資料。

@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { useTenant } from "@/lib/tenant";
+import Dashboard from "@/components/Dashboard";
 
 const COUNTS = [
   { table: "departments", zh: "部門", en: "Departments", href: "/departments" },
@@ -134,6 +135,9 @@ export default function Overview() {
   return (
     <>
       <h1>{t("總覽", "Overview")}</h1>
+      <Dashboard />
+
+      <h2>{t("資料筆數", "Records")}</h2>
       <div className="stats">
         {COUNTS.map((c) => (
           <Link key={c.table} href={`/t/${tenant.id}${c.href}`} className="stat">

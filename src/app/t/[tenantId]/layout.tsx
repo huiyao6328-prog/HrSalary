@@ -16,6 +16,7 @@ const TABS = [
   { href: "/job-grades", zh: "職級", en: "Job grades" },
   { href: "/positions", zh: "職位", en: "Positions" },
   { href: "/employees", zh: "員工與任職", en: "Employees" },
+  { href: "/org", zh: "組織圖", en: "Org chart" },
   { href: "/process-owners", zh: "製程負責人", en: "Process owners" },
   { href: "/competencies", zh: "能力", en: "Competencies" },
   { href: "/responsibilities", zh: "職責", en: "Responsibilities" },
