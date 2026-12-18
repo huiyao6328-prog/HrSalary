@@ -4,7 +4,7 @@
 
 ## 進行中
 - 階段 A、B、C 已合併進 `main`。
-- 資料雙語與帳號 B 的資料庫請求已完成並套用到 Supabase，在分支 `claude/acct-a-i18n`（**尚未合併 main**）。細節見 `docs/handoff/04_A_TO_B_20261218.md`。
+- 資料雙語、帳號 B 的資料庫請求、In-Charge 最低職級規則已完成並合併進 `main`。細節見 `docs/handoff/04_A_TO_B_20261218.md`。
 - 帳號 A：階段 C（制度變數與核准流程、能力、職責與 RACI、KPI、制度檢查）資料庫已完成並套用到 Supabase，已合併進 `main`（使用者指示直接合併；「待使用者確認」清單仍待使用者看過）。
 
 ## 下一步
@@ -30,9 +30,10 @@
 - `20261217165614_stage_c2_competency_responsibility_kpi`
 - `20261217165917_stage_c3_governance_check`
 - `20261217170123_stage_c4_rls_initplan_fix`
-- `20261218001031_i18n_bilingual_columns_and_template`（分支 `claude/acct-a-i18n`）
-- `20261218001247_i18n_b_requests_grade_resolution_transfer_cycle`（分支 `claude/acct-a-i18n`）
-- `20261218001607_template_jg6_in_charge`（分支 `claude/acct-a-i18n`）
+- `20261218001031_i18n_bilingual_columns_and_template`
+- `20261218001247_i18n_b_requests_grade_resolution_transfer_cycle`
+- `20261218001607_template_jg6_in_charge`
+- `20261218002004_in_charge_min_grade_rule`
 - 安全檢查剩餘警告為刻意保留：所有 RPC（`create_tenant`、`apply_industry_template`、`transition_config` 等）與 RLS 輔助函式都要開放給登入使用者，函式內部自行檢查角色。
 - 效能檢查剩餘 INFO（外鍵沒有索引）：目前資料量小，暫不處理，之後有慢查詢再補。
 
@@ -67,7 +68,7 @@
 
 **KPI：** `kpi_definitions`（有版本：code、name、formula_text、unit、data_source、frequency、higher_is_better）、`position_kpis`（職位的 KPI 權重 0–100、目標值、生效期間）。
 
-**制度檢查：** `governance_check(p_tenant, p_on)` 回傳 severity（error/warning/info）、rule_code、message（中文）、entity_table、entity_id。13 條規則：POSITION_NO_GRADE、POSITION_GRADE_NOT_ACTIVE、GRADE_MISMATCH、REPORTING_CYCLE、RESP_NO_ACCOUNTABLE、RESP_NO_RESPONSIBLE、KPI_WEIGHT_SUM、PROCESS_NO_INCHARGE、OVER_HEADCOUNT、EMPLOYEE_NO_ASSIGNMENT、COMPETENCY_GAP、DEPARTMENT_NO_POSITION、POLICY_WEIGHT_SUM。這是規則式檢查，不是 AI 模型。
+**制度檢查：** `governance_check(p_tenant, p_on)` 回傳 severity（error/warning/info）、rule_code、message（中文）、entity_table、entity_id。14 條規則（含新增的 INCHARGE_GRADE_LOW）：POSITION_NO_GRADE、POSITION_GRADE_NOT_ACTIVE、GRADE_MISMATCH、REPORTING_CYCLE、RESP_NO_ACCOUNTABLE、RESP_NO_RESPONSIBLE、KPI_WEIGHT_SUM、PROCESS_NO_INCHARGE、OVER_HEADCOUNT、EMPLOYEE_NO_ASSIGNMENT、COMPETENCY_GAP、DEPARTMENT_NO_POSITION、POLICY_WEIGHT_SUM、INCHARGE_GRADE_LOW（製程負責人的職級低於制度變數 `in_charge_min_grade`，預設範例值 JG6；變數核准啟用後才檢查）。回傳欄位有 `message`（中文）與 `message_en`（英文）。這是規則式檢查，不是 AI 模型。
 
 ## 待使用者確認（帳號 A 自行決定的事，睡醒後請看）
 1. **核准者可以是建立者本人**（預設）。你目前是一人公司，強制換人會卡住。若要嚴格分權，把制度變數 `approval_require_different_user` 改成 true 並核准啟用即可，不用改程式。
@@ -80,9 +81,9 @@
 
 ## 各帳號分區
 ### 帳號 A
-- 分支：`claude/acct-a-i18n`
+- 分支：從 `main` 開 `claude/acct-a-*`
 - 工作範圍：資料庫、RLS、版本核准機制、薪資邏輯。
-- 目前：資料雙語、模板中英對照、帳號 B 的 4 項資料庫請求已完成；等待使用者確認後合併，薪資引擎等公式。
+- 目前：資料雙語、模板中英對照、帳號 B 的資料庫請求、In-Charge 規則已完成並已合併；薪資引擎等公式。
 
 ### 帳號 B（YAO）
 - 分支：從 `main` 開 `claude/acct-b-*`
