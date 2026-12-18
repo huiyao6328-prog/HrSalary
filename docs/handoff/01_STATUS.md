@@ -8,8 +8,8 @@
 - 帳號 A：階段 C（制度變數與核准流程、能力、職責與 RACI、KPI、制度檢查）資料庫已完成並套用到 Supabase，已合併進 `main`（使用者指示直接合併；「待使用者確認」清單仍待使用者看過）。
 
 ## 下一步
-1. 帳號 B：讀 `docs/handoff/04_A_TO_B_20261218.md`，改用新的資料庫功能（調職、職級版本、雙語欄位）後，繼續階段 C 畫面。
-2. 帳號 B 的階段 C 畫面：制度變數、核准紀錄、能力、職責 RACI、KPI、制度檢查（資料庫介面見「階段 C 介面」）。
+1. 階段 C 畫面：使用者決定以帳號 B 的版本為準（含核准紀錄、員工個人頁、儀表板、組織圖，檢視者唯讀已實測）。帳號 B 已把 main 併進 `claude/acct-b-stage-c-ui`，衝突以帳號 B 版本為準；使用者看過後合併進 main。
+2. 成員與角色管理：等帳號 A 依 `docs/handoff/06_B_TO_A_20261218.md` 做函式並修 `tenant_members` 權限漏洞，帳號 B 再做畫面。
 3. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
 4. 薪資引擎：等使用者提供公式。
 
@@ -83,6 +83,7 @@
 ### 帳號 A
 - 分支：從 `main` 開 `claude/acct-a-*`
 - 工作範圍：資料庫、RLS、版本核准機制、薪資邏輯。
+- 階段 C 畫面（使用者要求由帳號 A 做）：新增 `/t/[tenantId]/` 下的 policies、competencies、responsibilities、kpis、governance 五頁，共用版本審核流程在 `src/components/VersionWorkflow.tsx`；已 `next build` 通過，並用測試帳號實測中英文頁面皆可載入。
 - 目前：資料雙語、模板中英對照、帳號 B 的資料庫請求、In-Charge 規則已完成並已合併；薪資引擎等公式。
 
 ### 帳號 B（YAO）
@@ -111,5 +112,5 @@
   2. 新增函式：`list_tenant_members`（含 email，只給 owner/admin）、`add_tenant_member`（用 email 加入已註冊使用者）、`set_tenant_member_role`、`remove_tenant_member`。
   3. 規則：只有 owner 能管理 owner/admin；至少保留一位 owner；異動寫稽核。
   - 階段 C 交接記錄見 `docs/handoff/05_B_TO_A_20261218.md`（請合併本分支進 main）。
-- 2026-12-18 使用者決定：階段 C 畫面保留帳號 B 的版本，`claude/acct-a-stage-c-ui` 不合併（兩邊重複做，見 `07_B_TO_A_20261218.md`）。成員函式在資料庫和 git 都還沒看到，請帳號 A 確認。
+- 2026-12-18 使用者決定：階段 C 畫面保留帳號 B 的版本（見 `07_B_TO_A_20261218.md`）。帳號 A 的 `claude/acct-a-stage-c-ui` 已先合併進 main，帳號 B 已把 main 併進本分支，5 個重複頁面、`layout.tsx`、`errors.ts` 以帳號 B 版本為準；帳號 A 的 `src/components/VersionWorkflow.tsx` 保留但目前沒有頁面使用。帳號 A 區塊裡「階段 C 畫面」那一行已不適用。成員函式在資料庫和 git 都還沒看到，請帳號 A 確認。
 - 下一步（帳號 B）：等帳號 A 完成上述函式後做「成員與角色管理」畫面；薪資畫面等薪資公式。
