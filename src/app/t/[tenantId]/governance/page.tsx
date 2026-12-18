@@ -28,6 +28,16 @@ const PAGE: Record<string, string> = {
   policy_variables: "/policies",
 };
 
+/** 少數規則要連到別的畫面才好修正 */
+const RULE_PAGE: Record<string, string> = {
+  COMPETENCY_GAP: "/competencies",
+  KPI_WEIGHT_SUM: "/kpis",
+  RESP_NO_ACCOUNTABLE: "/responsibilities",
+  RESP_NO_RESPONSIBLE: "/responsibilities",
+  INCHARGE_GRADE_LOW: "/process-owners",
+  POLICY_WEIGHT_SUM: "/policies",
+};
+
 export default function GovernancePage() {
   const tenant = useTenant();
   const { t, lang } = useI18n();
@@ -103,7 +113,9 @@ export default function GovernancePage() {
                       <td>{lang === "en" ? r.message_en || r.message : r.message}</td>
                       <td className="muted">{r.rule_code}</td>
                       <td className="row-actions">
-                        {r.entity_table && PAGE[r.entity_table] && <Link href={base + PAGE[r.entity_table]}>{t("前往", "Go")}</Link>}
+                        {(RULE_PAGE[r.rule_code] ?? PAGE[r.entity_table]) && (
+                          <Link href={base + (RULE_PAGE[r.rule_code] ?? PAGE[r.entity_table])}>{t("前往", "Go")}</Link>
+                        )}
                       </td>
                     </tr>
                   ))}
