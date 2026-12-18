@@ -1,103 +1,171 @@
 "use client";
 
+import { useState } from "react";
 import CrudTable from "@/components/CrudTable";
-import { useI18n } from "@/lib/i18n";
+import { supabase } from "@/lib/supabase";
+import { dbErrorMessage } from "@/lib/errors";
+import { localName, useI18n } from "@/lib/i18n";
 import { useTenant } from "@/lib/tenant";
-import { codeName, toOptions, useRows } from "@/lib/useRows";
+import { Row, useRows } from "@/lib/useRows";
+
+const RACI = ["R", "A", "C", "I"] as const;
 
 export default function ResponsibilitiesPage() {
   const tenant = useTenant();
-  const { t, nameOf } = useI18n();
-  const resps = useRows("responsibilities", tenant.id, [{ column: "code" }]);
-  const links = useRows("position_responsibilities", tenant.id, [{ column: "responsibility_id" }, { column: "raci" }]);
+  const { t } = useI18n();
+  const [tab, setTab] = useState<"items" | "matrix">("items");
+  const resp = useRows("responsibilities", tenant.id, [{ column: "category" }, { column: "code" }]);
+  const links = useRows("position_responsibilities", tenant.id, [{ column: "created_at" }]);
   const positions = useRows("job_positions", tenant.id, [{ column: "code" }]);
-  const error = [resps, links, positions].map((x) => x.error).find(Boolean);
-
-  const raci = [
-    { value: "R", label: t("R 執行（Responsible）", "R Responsible") },
-    { value: "A", label: t("A 最終負責（Accountable）", "A Accountable") },
-    { value: "C", label: t("C 諮詢（Consulted）", "C Consulted") },
-    { value: "I", label: t("I 知會（Informed）", "I Informed") },
-  ];
-  const respOptions = toOptions(resps.rows, codeName);
-  const posOptions = toOptions(positions.rows, codeName);
-
-  // RACI 矩陣：只列出有被指派的職位
-  const usedPositions = positions.rows.filter((p) => links.rows.some((l) => l.position_id === p.id));
-  const cell = (respId: string, posId: string) => links.rows.find((l) => l.responsibility_id === respId && l.position_id === posId)?.raci ?? "";
+  const loadError = resp.error || links.error || positions.error;
 
   return (
     <>
-      <h1>{t("責任（RACI）", "Responsibilities (RACI)")}</h1>
+      <h1>{t("職責", "Responsibilities")}</h1>
       <p className="muted">
         {t(
-          "每項責任應該有人執行（R），而且只能有一個最終負責人（A）。治理檢查會找出沒有 R 或沒有 A 的責任。",
-          "Each responsibility needs someone Responsible (R) and exactly one Accountable (A). The governance check flags responsibilities missing either."
+          "先列出要做的職責，再用 RACI 矩陣指定每個職位的角色：R 執行、A 當責（最後負責、每項職責只能有一個）、C 諮詢、I 告知。被職位引用的職責請用「停用」。",
+          "List the responsibilities, then use the RACI matrix to assign each position's role: R Responsible, A Accountable (only one per responsibility), C Consulted, I Informed. Responsibilities in use should be deactivated, not deleted."
         )}
       </p>
-      {error && <p className="error">{error}</p>}
-
-      <h2>{t("1. 責任清單", "1. Responsibilities")}</h2>
-      <CrudTable
-        table="responsibilities"
-        rows={resps.rows}
-        reload={resps.reload}
-        addLabel={t("新增責任", "Add responsibility")}
-        fields={[
-          { key: "code", label: t("代碼", "Code"), required: true, createOnly: true, placeholder: t("例如 FIRST_PIECE", "e.g. FIRST_PIECE") },
-          { key: "name", label: t("名稱", "Name"), required: true, bilingual: true },
-          { key: "category", label: t("類別", "Category") },
-          { key: "description", label: t("說明", "Description"), type: "textarea", bilingual: true, hideInList: true },
-        ]}
-      />
-
-      <h2>{t("2. 職位的責任分配", "2. Assignments to positions")}</h2>
-      <CrudTable
-        table="position_responsibilities"
-        rows={links.rows}
-        reload={links.reload}
-        activeField={null}
-        addLabel={t("新增分配", "Add assignment")}
-        emptyText={t("還沒有分配任何責任。", "No assignments yet.")}
-        fields={[
-          { key: "responsibility_id", label: t("責任", "Responsibility"), type: "select", required: true, options: respOptions, createOnly: true },
-          { key: "position_id", label: t("職位", "Position"), type: "select", required: true, options: posOptions, createOnly: true },
-          { key: "raci", label: "RACI", type: "select", required: true, options: raci },
-        ]}
-      />
-
-      {usedPositions.length > 0 && (
-        <>
-          <h2>{t("3. RACI 矩陣", "3. RACI matrix")}</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>{t("責任", "Responsibility")}</th>
-                {usedPositions.map((p) => (
-                  <th key={p.id}>{nameOf(p)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {resps.rows
-                .filter((r) => r.is_active)
-                .map((r) => (
-                  <tr key={r.id}>
-                    <td>{nameOf(r)}</td>
-                    {usedPositions.map((p) => {
-                      const v = cell(r.id, p.id);
-                      return (
-                        <td key={p.id}>
-                          {v && <span className={`badge ${v === "A" ? "warn" : v === "R" ? "ok" : v === "C" ? "info" : ""}`}>{v}</span>}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </>
+      {loadError && <p className="error">{loadError}</p>}
+      <div className="subtabs">
+        <button className={tab === "items" ? "active" : ""} onClick={() => setTab("items")}>
+          {t("職責項目", "Responsibilities")}
+        </button>
+        <button className={tab === "matrix" ? "active" : ""} onClick={() => setTab("matrix")}>
+          {t("RACI 矩陣", "RACI matrix")}
+        </button>
+      </div>
+      {tab === "items" ? (
+        <CrudTable
+          table="responsibilities"
+          rows={resp.rows}
+          reload={resp.reload}
+          addLabel={t("新增職責", "Add responsibility")}
+          fields={[
+            { key: "code", label: t("代碼", "Code"), required: true, placeholder: t("例如 QC_FIRST_PIECE", "e.g. QC_FIRST_PIECE") },
+            { key: "name", label: t("名稱", "Name"), required: true, bilingual: true, placeholder: t("例如 首件檢驗", "e.g. First-piece inspection") },
+            { key: "category", label: t("分類", "Category"), placeholder: t("例如 品質、安全、生產", "e.g. Quality, Safety, Production") },
+            { key: "description", label: t("說明", "Description"), type: "textarea", bilingual: true, hideInList: true },
+            {
+              key: "accountable",
+              label: t("當責職位（A）", "Accountable (A)"),
+              hideInForm: true,
+              format: (r) => {
+                const a = links.rows.find((l) => l.responsibility_id === r.id && l.raci === "A");
+                const p = a && positions.rows.find((x) => x.id === a.position_id);
+                return p ? `${p.code} ${localName(p)}` : <span className="badge warn">{t("未指定", "Not set")}</span>;
+              },
+            },
+          ]}
+        />
+      ) : (
+        <Matrix resp={resp.rows.filter((r) => r.is_active)} positions={positions.rows.filter((p) => p.is_active)} links={links.rows} reload={links.reload} />
       )}
     </>
+  );
+}
+
+function Matrix({ resp, positions, links, reload }: { resp: Row[]; positions: Row[]; links: Row[]; reload: () => Promise<void> }) {
+  const tenant = useTenant();
+  const { t, nameOf } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const cell = (rId: string, pId: string) => links.find((l) => l.responsibility_id === rId && l.position_id === pId);
+
+  async function change(r: Row, p: Row, value: string) {
+    setMsg("");
+    const cur = cell(r.id, p.id);
+    if (value === "A") {
+      const other = links.find((l) => l.responsibility_id === r.id && l.raci === "A" && l.position_id !== p.id);
+      if (other) {
+        const op = positions.find((x) => x.id === other.position_id);
+        const opName = op ? `${op.code} ${nameOf(op)}` : t("另一個職位", "another position");
+        return setMsg(
+          t(
+            `「${nameOf(r)}」已由「${opName}」當責（A）。每項職責只能有一個 A，請先把該職位改成其他角色。`,
+            `"${nameOf(r)}" is already accountable (A) to "${opName}". Only one A is allowed; change that position's role first.`
+          )
+        );
+      }
+    }
+    setBusy(true);
+    const q = supabase.from("position_responsibilities");
+    const res = !value
+      ? await q.delete().eq("id", cur!.id).eq("tenant_id", tenant.id).select("id")
+      : cur
+        ? await q.update({ raci: value }).eq("id", cur.id).eq("tenant_id", tenant.id).select("id")
+        : await q.insert({ tenant_id: tenant.id, responsibility_id: r.id, position_id: p.id, raci: value }).select("id");
+    if (res.error || !res.data?.length)
+      setMsg(res.error ? dbErrorMessage(res.error) : t("沒有權限執行此操作，或資料已不存在。", "No permission, or the record no longer exists."));
+    await reload();
+    setBusy(false);
+  }
+
+  if (!resp.length || !positions.length)
+    return <p className="muted">{t("需要至少一個使用中的職責與職位，才能設定 RACI。", "You need at least one active responsibility and one active position.")}</p>;
+
+  return (
+    <div>
+      {msg && <p className="error">{msg}</p>}
+      <div style={{ overflowX: "auto" }}>
+        <table className="matrix">
+          <thead>
+            <tr>
+              <th>{t("職責 ＼ 職位", "Responsibility \\ Position")}</th>
+              {positions.map((p) => (
+                <th key={p.id} title={nameOf(p)}>
+                  {p.code}
+                  <div className="muted">{nameOf(p)}</div>
+                </th>
+              ))}
+              <th>{t("檢查", "Check")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {resp.map((r) => {
+              const roles = links.filter((l) => l.responsibility_id === r.id).map((l) => l.raci);
+              return (
+                <tr key={r.id}>
+                  <td>
+                    {r.code} {nameOf(r)}
+                  </td>
+                  {positions.map((p) => (
+                    <td key={p.id}>
+                      <select
+                        aria-label={`${r.code}/${p.code}`}
+                        value={cell(r.id, p.id)?.raci ?? ""}
+                        disabled={!tenant.canEdit || busy}
+                        onChange={(e) => change(r, p, e.target.value)}
+                      >
+                        <option value="">—</option>
+                        {RACI.map((x) => (
+                          <option key={x} value={x}>
+                            {x}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  ))}
+                  <td>
+                    {!roles.includes("A") ? (
+                      <span className="badge warn">{t("缺 A", "No A")}</span>
+                    ) : !roles.includes("R") ? (
+                      <span className="badge info">{t("無 R（由 A 自行執行）", "No R (A executes)")}</span>
+                    ) : (
+                      <span className="badge ok">OK</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">
+        {t("R 執行・A 當責（每項只能一個）・C 諮詢・I 告知。只列出使用中的職責與職位。", "R Responsible · A Accountable (one only) · C Consulted · I Informed. Only active responsibilities and positions are listed.")}
+      </p>
+    </div>
   );
 }

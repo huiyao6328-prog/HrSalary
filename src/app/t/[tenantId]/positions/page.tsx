@@ -12,7 +12,8 @@ const gradeLabel = (g: Row) =>
 export default function PositionsPage() {
   const tenant = useTenant();
   const { t, nameOf } = useI18n();
-  const { rows, error, reload } = useRows("job_positions", tenant.id, [{ column: "code" }]);
+  // 讀檢視表：多了 current_grade_*（依今天日期解析出的生效職級版本）；寫入仍寫 job_positions
+  const { rows, error, reload } = useRows("job_positions_with_grade", tenant.id, [{ column: "code" }]);
   const depts = useRows("departments", tenant.id, [{ column: "sort_order" }, { column: "code" }]);
   const procs = useRows("processes", tenant.id, [{ column: "sequence_no" }, { column: "code" }]);
   const titles = useRows("job_titles", tenant.id, [{ column: "code" }]);
@@ -25,13 +26,14 @@ export default function PositionsPage() {
       <h1>{t("職位", "Positions")}</h1>
       <p className="muted">
         {t(
-          "職位 = 部門／製程 ＋ 職稱 ＋ 職級，是員工任職的對象。職級建議選「生效中」的版本；職級改版後，職位不會自動換到新版本，請記得更新。被員工任職引用的職位請用「停用」。",
-          "A position = department/process + job title + job grade, and is what employees are assigned to. Pick an active grade version; positions are not moved to a new grade version automatically. Positions with assignments should be deactivated, not deleted."
+          "職位 = 部門／製程 ＋ 職稱 ＋ 職級，是員工任職的對象。職級選任一版本即可，系統會自動對應到今天生效的版本（顯示「目前適用」）。被員工任職引用的職位請用「停用」。",
+          "A position = department/process + job title + job grade, and is what employees are assigned to. Pick any version of a grade; the system resolves it to the version in effect today (shown as \"In effect\"). Positions with assignments should be deactivated, not deleted."
         )}
       </p>
       {loadError && <p className="error">{loadError}</p>}
       <CrudTable
-        table="job_positions"
+        table="job_positions_with_grade"
+        writeTable="job_positions"
         validate={(payload, editingId) => {
           // 沿著上級往上走，若回到自己就是循環匯報
           let cur = payload.reports_to_position_id as string | null;
@@ -66,12 +68,21 @@ export default function PositionsPage() {
             format: (r) => {
               const g = grades.rows.find((x) => x.id === r.job_grade_id);
               if (!g) return "—";
-              const s = statusInfo(g.status);
+              // 職級改版後，資料庫會自動對應到今天生效的版本
+              if (r.current_grade_id)
+                return (
+                  <>
+                    {r.current_grade_code} {nameOf({ name: r.current_grade_name, name_en: r.current_grade_name_en })}{" "}
+                    <span className="badge ok">
+                      {versionLabel(r.current_grade_version)}・{t("目前適用", "In effect")}
+                    </span>
+                  </>
+                );
               return (
                 <>
                   {g.code} {nameOf(g)}{" "}
-                  <span className={`badge ${g.status === "active" ? "ok" : "warn"}`}>
-                    {versionLabel(g.version)}・{s.label}
+                  <span className="badge warn">
+                    {versionLabel(g.version)}・{statusInfo(g.status).label}・{t("今天尚無適用版本", "none in effect today")}
                   </span>
                 </>
               );

@@ -8,8 +8,8 @@
 - 帳號 A：階段 C（制度變數與核准流程、能力、職責與 RACI、KPI、制度檢查）資料庫已完成並套用到 Supabase，已合併進 `main`（使用者指示直接合併；「待使用者確認」清單仍待使用者看過）。
 
 ## 下一步
-1. 帳號 B：讀 `docs/handoff/04_A_TO_B_20261218.md`，改用新的資料庫功能（調職、職級版本、雙語欄位）後，繼續階段 C 畫面。
-2. 階段 C 畫面已由帳號 A 做完（分支 `claude/acct-a-stage-c-ui`，使用者指示），帳號 B 不要重做；只需在合併後補強：核准紀錄（`approval_records`）瀏覽畫面、viewer 唯讀實測。
+1. 階段 C 畫面：使用者決定以帳號 B 的版本為準（含核准紀錄、員工個人頁、儀表板、組織圖，檢視者唯讀已實測）。帳號 B 已把 main 併進 `claude/acct-b-stage-c-ui`，衝突以帳號 B 版本為準；使用者看過後合併進 main。
+2. 成員與角色管理：等帳號 A 依 `docs/handoff/06_B_TO_A_20261218.md` 做函式並修 `tenant_members` 權限漏洞，帳號 B 再做畫面。
 3. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
 4. 薪資引擎：等使用者提供公式。
 
@@ -77,7 +77,7 @@
 4. **範例制度變數全部是草稿，沒有生效。** 包含文件中的 85%／100%／115% 與 70／20／10，這些是文件寫的初步假設，不是正式政策。制度檢查因此會提示「績效權重尚未啟用」，這是正常的。
 5. **制度檢查用規則，不用 AI 模型。** 規則能抓大部分結構問題，不需要 API 金鑰也不會有額外費用。AI 分析留待之後再看是否需要。
 6. **送審前必須先填生效日**，因為核准後生效日不能改。
-7. **外洩密碼保護與測試資料清理**仍需你手動處理（見上方「卡住／待確認」）。
+7. **測試資料清理與信箱驗證確認**仍需你手動處理（見上方「卡住／待確認」）。
 
 ## 各帳號分區
 ### 帳號 A
@@ -87,15 +87,30 @@
 - 目前：資料雙語、模板中英對照、帳號 B 的資料庫請求、In-Charge 規則已完成並已合併；薪資引擎等公式。
 
 ### 帳號 B（YAO）
-- 分支：從 `main` 開 `claude/acct-b-*`（階段 B 畫面與中英切換已合併進 `main`）。
+- 分支：`claude/acct-b-stage-c-ui`（已合併最新 `main`，可直接合併回 main）。04 號文件的待辦 1–5 都已完成。
 - 工作範圍：前端／UI；不改 Supabase 資料庫結構，需要新欄位就寫在下方「請求」。
 - 雲端環境：已有 HrSalary 專用環境（允許 Supabase 網域），開 HrSalary 工作階段時要選它。
-- 已完成：階段 B 畫面（路徑 `/t/[tenantId]/…`：總覽、部門、製程、職稱、職級、職位、員工與任職、製程負責人）；介面中英切換 `t("中文","English")`（`src/lib/i18n.tsx`）；資料庫錯誤轉中英文（`src/lib/errors.ts`）；通用表格 `src/components/CrudTable.tsx`。細節見 `docs/handoff/03_B_TO_A_20261218.md`。
-- 待辦（見 `docs/handoff/04_A_TO_B_20261218.md`）：
-  1. 職位頁改讀 view `job_positions_with_grade`；調職改用 `transfer_employee`；員工離職不用再手動結束任職。
-  2. 首頁建立公司表單加英文名稱（`create_tenant` 的 `p_name_en`）；總覽頁可加「補齊中英對照」按鈕（`backfill_template_translations`）。
-  3. 制度檢查顯示 `message` 或 `message_en`（依介面語言）。
-  4. `src/lib/errors.ts` 補新的錯誤對照（清單在 04 號文件第 4 節）。
-  5. （階段 C 畫面已由帳號 A 完成，見上方「下一步」第 2 項；請改為檢視並微調，不要重做）
-- 尚未實測：檢視者（viewer）唯讀畫面（需要第二個測試帳號）。
-- 請求給帳號 A：（無）
+- 已完成（2026-12-18，皆用測試帳號中英文實測）：
+  - 階段 B 畫面已配合帳號 A 新功能：職位讀 `job_positions_with_grade` 顯示「目前適用」職級；調職改用 `transfer_employee`；總覽有「補上模板的中英文名稱」與「補齊範例制度變數」按鈕。
+  - 階段 C 畫面（路徑 `/t/[tenantId]/…`）：
+    - 制度變數 `/policies`、職級 `/job-grades`、KPI 定義：共用 `src/components/VersionedTable.tsx`（草稿 → 送審 → 核准 → 啟用 → 封存，建立新版本）。
+    - 核准紀錄 `/approvals`：讀 `approval_records`，可依表篩選。
+    - 能力 `/competencies`：能力項目＋等級定義、職位需求、員工評定、落差分析（可選基準日）。
+    - 職責 `/responsibilities`：職責項目＋RACI 矩陣（畫面先擋第二個 A，資料庫唯一索引為最後防線）。
+    - KPI `/kpis`：KPI 定義（版本化）＋職位 KPI（權重、目標、起訖日；今天有效權重合計不是 100% 會提示）。
+    - 制度檢查 `/governance`：呼叫 `governance_check`，依語言顯示 `message`／`message_en`，可選日期，附「前往」連結。
+  - 員工個人頁 `/employees/[employeeId]`（員工列表點姓名進入，唯讀）：基本資料、主要職位／部門／製程／基準日生效職級、任職歷程、製程負責人、能力需求與落差、目前職位的 KPI、RACI 職責；可選基準日。落差與職級解析共用 `src/lib/competency.ts`（與 `COMPETENCY_GAP`、`resolve_job_grade` 同邏輯）。
+  - 總覽儀表板（`src/components/Dashboard.tsx`）：在職員工、在職／編制、待核准、制度檢查錯誤與警告數；待核准清單、制度檢查摘要、未來 30 天異動（任職、製程負責人開始或結束、能力評定到期）。
+  - 組織圖 `/org`：依 `reports_to_position_id` 畫匯報樹，顯示基準日在職者（連到個人頁）、主要任職人數／編制（黃色出缺、紅色超編）、生效職級；可依部門篩選（保留上級鏈）、收合節點。
+  - `CrudTable` 新增 `fixed`（新增時固定值）與 `allowDelete`（只用在對應表：等級定義、職位需求、員工評定、職位 KPI）。主檔仍只能停用。
+- 測試公司另有員工 E002 陳小華（2027-01-05 起任 DIE_OP），用來測試儀表板與組織圖。
+- 測試帳號（都在「測試公司」slug `acctb-test`；密碼不寫進 repo，需要時問使用者）：`hrsalary-test@example.com`（owner）、`hrsalary-viewer@example.com`（viewer，2026-12-18 建立）。
+- 檢視者唯讀已實測（2026-12-18）：14 頁與所有子分頁都看得到資料，但沒有任何可寫的按鈕或下拉選單；直接呼叫 API 新增、修改、刪除、各 RPC、自升 owner 都被 RLS 或函式擋下。
+- 上線前：刪除兩個測試帳號與「測試公司」的測試資料。
+- 請求給帳號 A（2026-12-18）：**成員與角色管理**，完整說明見 `docs/handoff/06_B_TO_A_20261218.md`。
+  1. 權限漏洞（請優先）：`tenant_members` 的 RLS 讓 admin 能把自己升成 owner、降級 owner，也能刪掉最後一位 owner。建議取消直接寫入，改走函式。
+  2. 新增函式：`list_tenant_members`（含 email，只給 owner/admin）、`add_tenant_member`（用 email 加入已註冊使用者）、`set_tenant_member_role`、`remove_tenant_member`。
+  3. 規則：只有 owner 能管理 owner/admin；至少保留一位 owner；異動寫稽核。
+  - 階段 C 交接記錄見 `docs/handoff/05_B_TO_A_20261218.md`（請合併本分支進 main）。
+- 2026-12-18 使用者決定：階段 C 畫面保留帳號 B 的版本（見 `07_B_TO_A_20261218.md`）。帳號 A 的 `claude/acct-a-stage-c-ui` 已先合併進 main，帳號 B 已把 main 併進本分支，5 個重複頁面、`layout.tsx`、`errors.ts` 以帳號 B 版本為準；帳號 A 的 `src/components/VersionWorkflow.tsx` 保留但目前沒有頁面使用。帳號 A 區塊裡「階段 C 畫面」那一行已不適用。成員函式在資料庫和 git 都還沒看到，請帳號 A 確認。
+- 下一步（帳號 B）：等帳號 A 完成上述函式後做「成員與角色管理」畫面；薪資畫面等薪資公式。

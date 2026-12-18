@@ -49,3 +49,27 @@ nav.tabs a:hover { text-decoration: none; background: #f6f8fa; }
 .stat b { display: block; font-size: 22px; }
 ul.plain { list-style: none; padding: 0; }
 ul.plain li { padding: 8px 0; border-bottom: 1px solid #eaeef2; }
+.badge.bad { background: #ffebe9; color: #cf222e; }
+.subtabs { display: flex; gap: 4px; border-bottom: 1px solid #d0d7de; margin: 12px 0 16px; flex-wrap: wrap; }
+.subtabs button { border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: none; padding: 6px 14px; margin-bottom: -1px; }
+.subtabs button.active { background: #fff; border-color: #d0d7de; font-weight: 600; }
+.matrix td, .matrix th { text-align: center; }
+.matrix td:first-child, .matrix th:first-child { text-align: left; }
+.matrix select { min-width: 52px; }
+.nested { margin: 4px 0 4px 12px; }
+.nested h4 { margin: 4px 0; }
+.org { list-style: none; margin: 0; padding-left: 0; }
+.org ul { list-style: none; margin: 0; padding-left: 28px; border-left: 1px dashed #d0d7de; margin-left: 14px; }
+.org li { position: relative; margin: 8px 0; }
+.org ul > li::before { content: ""; position: absolute; left: -28px; top: 22px; width: 24px; border-top: 1px dashed #d0d7de; }
+.org-node { display: inline-block; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 8px 12px; min-width: 260px; vertical-align: top; }
+.org-node.vacant { border-color: #d4a72c; }
+.org-node.over { border-color: #cf222e; }
+.org-node .head { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.org-node .holders { margin-top: 4px; font-size: 13px; }
+.org-node .toggle { font-size: 12px; padding: 0 6px; }
+.dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; margin-top: 16px; }
+.dash .card { margin-bottom: 0; }
+.dash h3 { margin-top: 0; display: flex; justify-content: space-between; align-items: baseline; }
+.dash ul { margin: 0; padding-left: 18px; }
+.dash li { margin: 4px 0; }

@@ -6,126 +6,124 @@ import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { useTenant } from "@/lib/tenant";
-import { today } from "@/lib/useRows";
+import { Row, today } from "@/lib/useRows";
 
-type Finding = { severity: string; rule_code: string; message: string; message_en: string | null; entity_table: string; entity_id: string };
-
-const SEVERITY: Record<string, { zh: string; en: string; cls: string; order: number }> = {
-  error: { zh: "錯誤", en: "Error", cls: "danger", order: 0 },
-  warning: { zh: "警告", en: "Warning", cls: "warn", order: 1 },
-  info: { zh: "提示", en: "Info", cls: "info", order: 2 },
+/** 問題所在的資料表 → 對應的畫面 */
+const PAGE: Record<string, string> = {
+  departments: "/departments",
+  processes: "/process-owners",
+  job_titles: "/job-titles",
+  job_grades: "/job-grades",
+  job_positions: "/positions",
+  employees: "/employees",
+  employee_assignments: "/employees",
+  process_assignments: "/process-owners",
+  competencies: "/competencies",
+  position_competencies: "/competencies",
+  employee_competencies: "/competencies",
+  responsibilities: "/responsibilities",
+  position_responsibilities: "/responsibilities",
+  kpi_definitions: "/kpis",
+  position_kpis: "/kpis",
+  policy_variables: "/policies",
 };
 
-/** 檢查結果該去哪一頁處理 */
-const PAGE: Record<string, string> = {
-  departments: "departments",
-  processes: "processes",
-  job_grades: "job-grades",
-  job_positions: "positions",
-  employees: "employees",
-  process_assignments: "process-owners",
-  policy_variables: "policies",
-  competencies: "competencies",
-  responsibilities: "responsibilities",
-  kpi_definitions: "kpis",
+/** 少數規則要連到別的畫面才好修正 */
+const RULE_PAGE: Record<string, string> = {
+  COMPETENCY_GAP: "/competencies",
+  KPI_WEIGHT_SUM: "/kpis",
+  RESP_NO_ACCOUNTABLE: "/responsibilities",
+  RESP_NO_RESPONSIBLE: "/responsibilities",
+  INCHARGE_GRADE_LOW: "/process-owners",
+  POLICY_WEIGHT_SUM: "/policies",
 };
 
 export default function GovernancePage() {
   const tenant = useTenant();
   const { t, lang } = useI18n();
   const [on, setOn] = useState(today());
-  const [rows, setRows] = useState<Finding[] | null>(null);
+  const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
 
-  const run = useCallback(
-    async (date: string) => {
-      setLoading(true);
-      const { data, error } = await supabase.rpc("governance_check", { p_tenant: tenant.id, p_on: date });
-      setLoading(false);
-      if (error) {
-        setError(dbErrorMessage(error));
-        setRows(null);
-      } else {
-        setError("");
-        setRows(
-          ((data ?? []) as Finding[]).sort(
-            (a, b) => (SEVERITY[a.severity]?.order ?? 9) - (SEVERITY[b.severity]?.order ?? 9) || a.rule_code.localeCompare(b.rule_code)
-          )
-        );
-      }
-    },
-    [tenant.id]
-  );
+  const run = useCallback(async () => {
+    setRows(null);
+    const { data, error } = await supabase.rpc("governance_check", { p_tenant: tenant.id, p_on: on });
+    if (error) {
+      setError(dbErrorMessage(error));
+      setRows([]);
+    } else {
+      setError("");
+      setRows((data ?? []) as Row[]);
+    }
+  }, [tenant.id, on]);
 
   useEffect(() => {
-    run(today());
+    run();
   }, [run]);
 
-  const count = (sev: string) => rows?.filter((r) => r.severity === sev).length ?? 0;
-  const text = (r: Finding) => (lang === "en" && r.message_en ? r.message_en : r.message);
+  const SEV = [
+    { key: "error", label: t("錯誤", "Errors"), cls: "bad", hint: t("必須修正", "Must fix") },
+    { key: "warning", label: t("警告", "Warnings"), cls: "warn", hint: t("建議修正", "Should fix") },
+    { key: "info", label: t("提醒", "Notes"), cls: "info", hint: t("參考", "For reference") },
+  ];
+  const base = `/t/${tenant.id}`;
 
   return (
     <>
-      <h1>{t("治理檢查", "Governance check")}</h1>
+      <h1>{t("制度檢查", "Governance checks")}</h1>
       <p className="muted">
         {t(
-          "依據目前的組織、職位、責任、KPI 與制度變數，自動找出不合理或不完整的地方（例如沒有負責人的製程、KPI 權重加總不是 100、員工能力低於職位需求）。這是依規則檢查，不是 AI 判斷。",
-          "Automatically finds gaps and inconsistencies across organization, positions, responsibilities, KPIs and policies (e.g. a process with no In-Charge, KPI weights not adding to 100, an employee below a position's required level). It is rule-based, not AI."
+          "依指定日期檢查組織、職級、能力、職責、KPI 與制度變數是否一致。點「前往」到對應畫面修正。",
+          "Checks that the organization, grades, competencies, responsibilities, KPIs and policy variables are consistent on a given date. Click Go to fix it on the related page."
         )}
       </p>
-
       <div className="toolbar">
-        <label className="muted">
-          {t("檢查日期", "Check date")}{" "}
-          <input type="date" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: "auto" }} />
+        <label>
+          {t("檢查日期", "Check date")} <input type="date" value={on} onChange={(e) => e.target.value && setOn(e.target.value)} />
         </label>
-        <button className="primary" onClick={() => run(on || today())} disabled={loading}>
-          {loading ? t("檢查中…", "Checking…") : t("重新檢查", "Run check")}
+        <button onClick={run} disabled={rows === null}>
+          {rows === null ? t("檢查中…", "Checking…") : t("重新檢查", "Re-run")}
         </button>
       </div>
-
       {error && <p className="error">{error}</p>}
-
       {rows && (
-        <>
-          <p>
-            <span className="badge danger">{t("錯誤", "Errors")} {count("error")}</span>{" "}
-            <span className="badge warn">{t("警告", "Warnings")} {count("warning")}</span>{" "}
-            <span className="badge info">{t("提示", "Info")} {count("info")}</span>
-          </p>
-          {rows.length === 0 ? (
-            <p className="notice">{t("沒有發現問題。", "No issues found.")}</p>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("等級", "Level")}</th>
-                  <th>{t("規則", "Rule")}</th>
-                  <th>{t("內容", "Message")}</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => {
-                  const s = SEVERITY[r.severity] ?? { zh: r.severity, en: r.severity, cls: "", order: 9 };
-                  const page = PAGE[r.entity_table];
-                  return (
+        <div className="stats">
+          {SEV.map((s) => (
+            <div className="stat" key={s.key}>
+              <b>{rows.filter((r) => r.severity === s.key).length}</b>
+              <span className={`badge ${s.cls}`}>{s.label}</span> <span className="muted">{s.hint}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {rows && rows.length === 0 && !error && <p className="notice">{t("沒有發現問題。", "No issues found.")}</p>}
+      {rows &&
+        SEV.map((s) => {
+          const list = rows.filter((r) => r.severity === s.key);
+          if (!list.length) return null;
+          return (
+            <section key={s.key}>
+              <h3>
+                <span className={`badge ${s.cls}`}>{s.label}</span> {list.length}
+              </h3>
+              <table>
+                <tbody>
+                  {list.map((r, i) => (
                     <tr key={`${r.rule_code}-${r.entity_id}-${i}`}>
-                      <td><span className={`badge ${s.cls}`}>{lang === "en" ? s.en : s.zh}</span></td>
+                      <td>{lang === "en" ? r.message_en || r.message : r.message}</td>
                       <td className="muted">{r.rule_code}</td>
-                      <td>{text(r)}</td>
                       <td className="row-actions">
-                        {page && <Link href={`/t/${tenant.id}/${page}`}>{t("前往處理", "Go fix")}</Link>}
+                        {(RULE_PAGE[r.rule_code] ?? PAGE[r.entity_table]) && (
+                          <Link href={base + (RULE_PAGE[r.rule_code] ?? PAGE[r.entity_table])}>{t("前往", "Go")}</Link>
+                        )}
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </>
-      )}
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          );
+        })}
     </>
   );
 }
