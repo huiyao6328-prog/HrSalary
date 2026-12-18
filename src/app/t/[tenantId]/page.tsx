@@ -44,7 +44,6 @@ export default function Overview() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [notice, setNotice] = useState("");
-  const [policyCount, setPolicyCount] = useState<number | null>(null);
 
   const itemName = (i: TemplateItem) => (typeof i === "string" ? i : nameOf(i));
   const list = (items?: TemplateItem[]) => (items ?? []).map(itemName).join(lang === "en" ? ", " : "、");
@@ -56,8 +55,6 @@ export default function Overview() {
     const next: Record<string, number> = {};
     COUNTS.forEach((c, i) => (next[c.table] = results[i].count ?? 0));
     setCounts(next);
-    const pv = await supabase.from("policy_variables").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id);
-    setPolicyCount(pv.count ?? 0);
 
     const { data } = await supabase.from("tenants").select("industry_templates(*)").eq("id", tenant.id).maybeSingle();
     setTemplate(((data as any)?.industry_templates as Template) ?? null);
@@ -126,7 +123,11 @@ export default function Overview() {
     const { data, error } = await supabase.rpc("seed_default_policy_variables", { p_tenant_id: tenant.id });
     setBusy(false);
     if (error) return setMsg(dbErrorMessage(error));
-    setNotice(t(`已加入 ${data} 個範例制度變數（草稿，需核准後才生效）。`, `Added ${data} example policy variables (drafts; they need approval).`));
+    setNotice(
+      data
+        ? t(`已加入 ${data} 個範例制度變數（草稿，需核准後才生效）。`, `Added ${data} example policy variables (drafts; they need approval).`)
+        : t("範例制度變數已經齊全，沒有新增。", "All example policy variables already exist; nothing added.")
+    );
     load();
   }
 
@@ -174,11 +175,9 @@ export default function Overview() {
                     <button onClick={backfill} disabled={busy}>
                       {t("補上模板的中英文名稱", "Fill in bilingual names from template")}
                     </button>
-                    {policyCount === 0 && (
-                      <button onClick={seedPolicies} disabled={busy}>
-                        {t("補上範例制度變數", "Add example policy variables")}
-                      </button>
-                    )}
+                    <button onClick={seedPolicies} disabled={busy} title={t("只加入本公司還沒有的變數代碼，不會改動已有的變數", "Only adds keys this company doesn't have yet; existing variables are untouched")}>
+                      {t("補齊範例制度變數", "Add missing example policy variables")}
+                    </button>
                   </p>
                 )}
               </>
