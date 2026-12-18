@@ -18,7 +18,7 @@
 - 測試帳號 hrsalary-test@example.com 與「測試公司」（代碼 acctb-test）仍在資料庫，上線前要刪除。
 - 薪資規則（項目、公式、加班、獎金、扣項）等使用者提供。
 - 階段 C 我自行做的決定請使用者確認，見下方「待使用者確認」。
-- In-Charge 與 Supervisor 是不同職級，Supervisor 較高（使用者 2026-12-18 確認）。**待確認：In-Charge 要對應哪一個職級？** 模板目前 JG6＝組長 Team Leader、JG7＝主任 Supervisor，沒有放 In-Charge。建議的預設：In-Charge 對應 JG5 或 JG6，確認後再改模板中英文名稱。
+- In-Charge 對應 JG6（使用者 2026-12-18 確認），Supervisor（JG7）較高。模板 JG6 已改為「組長／製程負責人 / Team Leader / In-Charge」。此改動只影響之後新套用模板的公司；已套用的公司（含測試公司）不變。
 - 模板中英對照為我採用帳號 B 的建議翻譯（生產部、品保部、生管部、工務部、人資部、行政部；JG7 主任等），請使用者確認用詞。
 
 ## 資料庫
@@ -32,6 +32,7 @@
 - `20261217170123_stage_c4_rls_initplan_fix`
 - `20261218001031_i18n_bilingual_columns_and_template`（分支 `claude/acct-a-i18n`）
 - `20261218001247_i18n_b_requests_grade_resolution_transfer_cycle`（分支 `claude/acct-a-i18n`）
+- `20261218001607_template_jg6_in_charge`（分支 `claude/acct-a-i18n`）
 - 安全檢查剩餘警告為刻意保留：所有 RPC（`create_tenant`、`apply_industry_template`、`transition_config` 等）與 RLS 輔助函式都要開放給登入使用者，函式內部自行檢查角色。
 - 效能檢查剩餘 INFO（外鍵沒有索引）：目前資料量小，暫不處理，之後有慢查詢再補。
 
