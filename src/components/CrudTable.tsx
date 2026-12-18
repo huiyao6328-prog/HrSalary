@@ -48,6 +48,10 @@ type Props = {
   emptyText?: string;
   /** 存檔前的額外檢查；回傳錯誤訊息表示不能存 */
   validate?: (payload: Record<string, unknown>, editingId: string | null) => string | null;
+  /** 停用前的確認文字；回傳 null 表示不用確認 */
+  confirmDeactivate?: (row: Row) => string | null;
+  /** 篩選、隱藏時仍要能寫入的資料表（rows 來自檢視表時，寫入用這張表） */
+  writeTable?: string;
 };
 
 type FormState = Record<string, string>;
@@ -87,6 +91,8 @@ export default function CrudTable({
   expandRow,
   emptyText,
   validate,
+  confirmDeactivate,
+  writeTable,
 }: Props) {
   const tenant = useTenant();
   const { t } = useI18n();
@@ -98,7 +104,7 @@ export default function CrudTable({
   const [msg, setMsg] = useState("");
 
   const enColumns = useEnglishColumns(
-    table,
+    writeTable ?? table,
     fields.filter((f) => f.bilingual).map((f) => f.key)
   );
   const listFields = fields.filter((f) => !f.hideInList);
@@ -152,8 +158,8 @@ export default function CrudTable({
     if (invalid) return setMsg(invalid);
     setBusy(true);
     const res = editingId
-      ? await supabase.from(table).update(payload).eq("id", editingId).eq("tenant_id", tenant.id).select("id")
-      : await supabase.from(table).insert({ ...payload, tenant_id: tenant.id }).select("id");
+      ? await supabase.from(writeTable ?? table).update(payload).eq("id", editingId).eq("tenant_id", tenant.id).select("id")
+      : await supabase.from(writeTable ?? table).insert({ ...payload, tenant_id: tenant.id }).select("id");
     if (res.error || !res.data?.length) {
       setBusy(false);
       return setMsg(res.error ? dbErrorMessage(res.error) : t("沒有權限執行此操作，或資料已不存在。", "No permission, or the record no longer exists."));
@@ -167,10 +173,14 @@ export default function CrudTable({
 
   async function toggleActive(row: Row) {
     if (!activeField) return;
+    if (isActive(row)) {
+      const text = confirmDeactivate?.(row);
+      if (text && !window.confirm(text)) return;
+    }
     const next = isActive(row) ? activeField.off : activeField.on;
     setBusy(true);
     const { data, error } = await supabase
-      .from(table)
+      .from(writeTable ?? table)
       .update({ [activeField.key]: next })
       .eq("id", row.id)
       .eq("tenant_id", tenant.id)

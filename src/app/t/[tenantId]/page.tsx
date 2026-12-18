@@ -17,14 +17,24 @@ const COUNTS = [
 ];
 
 /** 模板項目可能是字串，或之後改成 { name, name_en } 的雙語物件 */
-type TemplateItem = string | { name: string; name_en?: string };
+type TemplateItem = string | { code?: string; name: string; name_en?: string };
 type Template = {
   name: string;
   name_en?: string | null;
   description: string | null;
   description_en?: string | null;
-  content: { departments?: TemplateItem[]; processes?: TemplateItem[]; job_grades?: { min: string; max: string } };
+  // job_grades 舊格式是 { min, max }，新格式是 [{ code, name, name_en, level }]
+  content: { departments?: TemplateItem[]; processes?: TemplateItem[]; job_grades?: { min: string; max: string } | TemplateItem[] };
 };
+
+function gradeRange(g: Template["content"]["job_grades"]) {
+  if (!g) return "";
+  if (Array.isArray(g)) {
+    const codes = g.map((x) => (typeof x === "string" ? x : x.code ?? x.name));
+    return codes.length ? `${codes[0]}–${codes[codes.length - 1]}` : "";
+  }
+  return `${g.min}–${g.max}`;
+}
 
 export default function Overview() {
   const tenant = useTenant();
@@ -33,7 +43,8 @@ export default function Overview() {
   const [template, setTemplate] = useState<Template | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const [result, setResult] = useState<{ departments: number; processes: number; job_grades: number } | null>(null);
+  const [notice, setNotice] = useState("");
+  const [policyCount, setPolicyCount] = useState<number | null>(null);
 
   const itemName = (i: TemplateItem) => (typeof i === "string" ? i : nameOf(i));
   const list = (items?: TemplateItem[]) => (items ?? []).map(itemName).join(lang === "en" ? ", " : "、");
@@ -45,6 +56,8 @@ export default function Overview() {
     const next: Record<string, number> = {};
     COUNTS.forEach((c, i) => (next[c.table] = results[i].count ?? 0));
     setCounts(next);
+    const pv = await supabase.from("policy_variables").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id);
+    setPolicyCount(pv.count ?? 0);
 
     const { data } = await supabase.from("tenants").select("industry_templates(*)").eq("id", tenant.id).maybeSingle();
     setTemplate(((data as any)?.industry_templates as Template) ?? null);
@@ -59,11 +72,12 @@ export default function Overview() {
   async function applyTemplate() {
     if (!template) return;
     const d = template.content.departments?.length ?? 0;
+    const g = Array.isArray(template.content.job_grades) ? template.content.job_grades.length : 10;
     const p = template.content.processes?.length ?? 0;
     const ok = window.confirm(
       t(
-        `確定要套用「${nameOf(template)}」嗎？\n\n會建立 ${d} 個部門、${p} 個製程（預設都歸 Production 部門），以及 JG1–JG10 共 10 個草稿職級。\n\n每家公司只能套用一次，套用後可以自行修改或停用。`,
-        `Apply "${nameOf(template)}"?\n\nThis creates ${d} departments, ${p} processes (all under Production by default) and 10 draft job grades JG1–JG10.\n\nA template can be applied only once per company. You can edit or deactivate anything afterwards.`
+        `確定要套用「${nameOf(template)}」嗎？\n\n會建立 ${d} 個部門、${p} 個製程（預設都歸生產部），以及 ${g} 個草稿職級和範例制度變數（草稿）。\n\n每家公司只能套用一次，套用後可以自行修改或停用。`,
+        `Apply "${nameOf(template)}"?\n\nThis creates ${d} departments, ${p} processes (all under Production by default), ${g} draft job grades and example policy variables (drafts).\n\nA template can be applied only once per company. You can edit or deactivate anything afterwards.`
       )
     );
     if (!ok) return;
@@ -72,7 +86,47 @@ export default function Overview() {
     const { data, error } = await supabase.rpc("apply_industry_template", { p_tenant_id: tenant.id });
     setBusy(false);
     if (error) return setMsg(dbErrorMessage(error));
-    setResult(data as { departments: number; processes: number; job_grades: number });
+    const r = data as { departments: number; processes: number; job_grades: number; policy_variables?: number };
+    setNotice(
+      t(
+        `已套用模板：建立 ${r.departments} 個部門、${r.processes} 個製程、${r.job_grades} 個草稿職級、${r.policy_variables ?? 0} 個範例制度變數。`,
+        `Template applied: ${r.departments} departments, ${r.processes} processes, ${r.job_grades} draft job grades and ${r.policy_variables ?? 0} example policy variables created.`
+      )
+    );
+    load();
+  }
+
+  async function backfill() {
+    if (
+      !window.confirm(
+        t(
+          "依模板補上部門、製程、職級的中英文名稱，以及制度變數的英文說明。\n\n只會覆蓋仍是模板原始英文名稱的中文名稱；你改過的名稱不會動。已生效的職級只補英文名稱。",
+          "Fill in Chinese/English names for departments, processes and job grades from the template, plus English descriptions for policy variables.\n\nOnly names still equal to the original English template name are replaced; names you changed are kept. Active job grades only get the English name."
+        )
+      )
+    )
+      return;
+    setBusy(true);
+    setMsg("");
+    const { data, error } = await supabase.rpc("backfill_template_translations", { p_tenant_id: tenant.id });
+    setBusy(false);
+    if (error) return setMsg(dbErrorMessage(error));
+    const r = data as { departments: number; processes: number; job_grades: number; policy_variables: number };
+    setNotice(
+      t(
+        `已更新：部門 ${r.departments}、製程 ${r.processes}、職級 ${r.job_grades}、制度變數 ${r.policy_variables} 筆。`,
+        `Updated: ${r.departments} departments, ${r.processes} processes, ${r.job_grades} job grades, ${r.policy_variables} policy variables.`
+      )
+    );
+  }
+
+  async function seedPolicies() {
+    setBusy(true);
+    setMsg("");
+    const { data, error } = await supabase.rpc("seed_default_policy_variables", { p_tenant_id: tenant.id });
+    setBusy(false);
+    if (error) return setMsg(dbErrorMessage(error));
+    setNotice(t(`已加入 ${data} 個範例制度變數（草稿，需核准後才生效）。`, `Added ${data} example policy variables (drafts; they need approval).`));
     load();
   }
 
@@ -106,14 +160,28 @@ export default function Overview() {
               {list(template.content.processes)}
               <br />
               {t("職級：", "Job grades: ")}
-              {template.content.job_grades?.min}–{template.content.job_grades?.max}
+              {gradeRange(template.content.job_grades)}
               {t("（建立為草稿，需送審核准後才生效）", " (created as drafts; they take effect only after approval)")}
             </p>
             {applied ? (
-              <p>
-                <span className="badge ok">{t("已套用", "Applied")}</span>{" "}
-                <span className="muted">{t("模板只是起點，可到各分頁修改或停用。", "The template is only a starting point; edit or deactivate items in each tab.")}</span>
-              </p>
+              <>
+                <p>
+                  <span className="badge ok">{t("已套用", "Applied")}</span>{" "}
+                  <span className="muted">{t("模板只是起點，可到各分頁修改或停用。", "The template is only a starting point; edit or deactivate items in each tab.")}</span>
+                </p>
+                {tenant.canEdit && (
+                  <p className="toolbar">
+                    <button onClick={backfill} disabled={busy}>
+                      {t("補上模板的中英文名稱", "Fill in bilingual names from template")}
+                    </button>
+                    {policyCount === 0 && (
+                      <button onClick={seedPolicies} disabled={busy}>
+                        {t("補上範例制度變數", "Add example policy variables")}
+                      </button>
+                    )}
+                  </p>
+                )}
+              </>
             ) : tenant.canEdit ? (
               <button className="primary" onClick={applyTemplate} disabled={busy}>
                 {busy ? t("套用中…", "Applying…") : t("套用模板到本公司", "Apply template to this company")}
@@ -125,14 +193,7 @@ export default function Overview() {
             )}
           </>
         )}
-        {result && (
-          <p className="notice">
-            {t(
-              `已套用模板：建立 ${result.departments} 個部門、${result.processes} 個製程、${result.job_grades} 個草稿職級。`,
-              `Template applied: ${result.departments} departments, ${result.processes} processes and ${result.job_grades} draft job grades created.`
-            )}
-          </p>
-        )}
+        {notice && <p className="notice">{notice}</p>}
         {msg && <p className="error">{msg}</p>}
       </div>
     </>

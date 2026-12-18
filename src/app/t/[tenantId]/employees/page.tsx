@@ -27,8 +27,8 @@ export default function EmployeesPage() {
       <h1>{t("員工與任職", "Employees & assignments")}</h1>
       <p className="muted">
         {t(
-          "只存最少個資。員工離職請按「離職」，不要刪除；離職前請先結束任職。任職採歷史紀錄：調職是結束舊任職、新增新任職，薪資與績效才能回溯當時的職位。",
-          "Only minimal personal data is stored. When someone leaves, use Leave instead of deleting, and end their assignments first. Assignments keep history: a transfer ends the old assignment and adds a new one, so pay and performance can be traced to the position held at the time."
+          "只存最少個資。員工離職請按「離職」，不要刪除；任職與製程負責人紀錄會自動結束。任職採歷史紀錄：調職是結束舊任職、新增新任職，薪資與績效才能回溯當時的職位。",
+          "Only minimal personal data is stored. When someone leaves, use Leave instead of deleting; their assignments and process-owner records end automatically. Assignments keep history: a transfer ends the old assignment and adds a new one, so pay and performance can be traced to the position held at the time."
         )}
       </p>
       {(error || assignments.error || positions.error) && (
@@ -37,7 +37,16 @@ export default function EmployeesPage() {
       <CrudTable
         table="employees"
         rows={rows}
-        reload={reload}
+        reload={async () => {
+          await reload();
+          await assignments.reload();
+        }}
+        confirmDeactivate={(r) =>
+          t(
+            `確定將「${r.full_name}」設為離職？\n\n今天起，他的任職與製程負責人紀錄會自動結束。`,
+            `Mark ${r.full_name} as left?\n\nTheir assignments and process-owner records will end automatically as of today.`
+          )
+        }
         addLabel={t("新增員工", "Add employee")}
         activeField={{
           key: "status",
@@ -149,52 +158,43 @@ function AssignmentPanel({
     if (!form.effective_from) return setMsg(t("請填寫生效日。", "Enter an effective date."));
     setMsg("");
 
-    // 調職：新的主要任職生效時，自動結束仍在進行中的舊主要任職
-    const open = form.is_primary
-      ? assignments.find((a) => a.is_primary && !a.effective_to && a.effective_from < form.effective_from)
-      : undefined;
-    let endedOld = false;
-    if (open) {
-      const endDate = addDays(form.effective_from, -1);
+    const reason = form.change_reason.trim() || null;
+    if (form.is_primary) {
+      // 主要任職一律走 transfer_employee：資料庫會在同一個交易裡結束舊的主要任職（結束日 = 新生效日前一天）
+      const open = assignments.find(
+        (a) => a.is_primary && a.effective_from < form.effective_from && (!a.effective_to || a.effective_to >= form.effective_from)
+      );
       if (
+        open &&
         !window.confirm(
           t(
-            `這位員工目前的主要任職是「${posLabel(open.position_id)}」。\n要同時結束舊任職（最後任職日 ${endDate}）嗎？`,
-            `This employee's current primary assignment is ${posLabel(open.position_id)}.\nEnd it as well (last day ${endDate})?`
+            `這位員工目前的主要任職是「${posLabel(open.position_id)}」，會自動結束（最後任職日 ${addDays(form.effective_from, -1)}）。\n確定調職？`,
+            `The current primary assignment ${posLabel(open.position_id)} will end automatically (last day ${addDays(form.effective_from, -1)}).\nContinue?`
           )
         )
       )
         return;
       setBusy(true);
-      const r = await supabase
-        .from("employee_assignments")
-        .update({ effective_to: endDate })
-        .eq("id", open.id)
-        .eq("tenant_id", tenant.id)
-        .select("id");
-      if (r.error || !r.data?.length) {
-        setBusy(false);
-        return setMsg(r.error ? dbErrorMessage(r.error) : t("沒有權限執行此操作。", "You do not have permission to do this."));
-      }
-      endedOld = true;
-    }
-
-    setBusy(true);
-    const { error } = await supabase.from("employee_assignments").insert({
-      tenant_id: tenant.id,
-      employee_id: employee.id,
-      position_id: form.position_id,
-      is_primary: form.is_primary,
-      effective_from: form.effective_from,
-      change_reason: form.change_reason.trim() || null,
-    });
-    if (error) {
-      // 新任職失敗時，把剛結束的舊任職恢復，避免員工變成沒有任職
-      if (endedOld && open)
-        await supabase.from("employee_assignments").update({ effective_to: null }).eq("id", open.id).eq("tenant_id", tenant.id);
-      setMsg(dbErrorMessage(error));
+      const { error } = await supabase.rpc("transfer_employee", {
+        p_employee_id: employee.id,
+        p_position_id: form.position_id,
+        p_effective_from: form.effective_from,
+        p_reason: reason,
+      });
+      if (error) setMsg(dbErrorMessage(error));
+      else setForm(null);
     } else {
-      setForm(null);
+      setBusy(true);
+      const { error } = await supabase.from("employee_assignments").insert({
+        tenant_id: tenant.id,
+        employee_id: employee.id,
+        position_id: form.position_id,
+        is_primary: false,
+        effective_from: form.effective_from,
+        change_reason: reason,
+      });
+      if (error) setMsg(dbErrorMessage(error));
+      else setForm(null);
     }
     await reload();
     setBusy(false);

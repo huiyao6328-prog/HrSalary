@@ -19,6 +19,7 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [name, setName] = useState("");
+  const [nameEn, setNameEn] = useState("");
   const [slug, setSlug] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,11 +72,13 @@ export default function Home() {
       p_name: trimmedName,
       p_slug: trimmedSlug,
       p_template_code: "printing_packaging",
+      p_name_en: nameEn.trim() || null,
     });
     setBusy(false);
     if (error) setMsg(dbErrorMessage(error));
     else {
       setName("");
+      setNameEn("");
       setSlug("");
       setMsg("");
       loadTenants();
@@ -121,6 +124,9 @@ export default function Home() {
       <h2>{t("建立新公司", "Create a company")}</h2>
       <p>
         <input placeholder={t("公司名稱", "Company name")} value={name} onChange={(e) => setName(e.target.value)} />
+      </p>
+      <p>
+        <input placeholder={t("英文名稱（選填）", "English name (optional)")} value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
       </p>
       <p>
         <input placeholder={t("代碼（英文小寫，例如 koufu）", "Code (lowercase, e.g. koufu)")} value={slug} onChange={(e) => setSlug(e.target.value)} />

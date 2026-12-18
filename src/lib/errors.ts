@@ -17,21 +17,40 @@ const RAISED: [RegExp, Msg][] = [
   [/policy requires a different person to approve/, ["公司制度規定不能核准自己建立的版本，請由其他人核准。", "Company policy requires someone else to approve a version you created."]],
   [/an open draft or pending version already exists/, ["已經有尚未完成的草稿或待核准版本，請先處理那一版。", "A draft or pending version already exists. Finish that one first."]],
   [/record not found/, ["找不到這筆資料，可能已被刪除。", "Record not found. It may have been deleted."]],
+  [/reporting cycle detected/, ["直屬上級設定會形成循環匯報，請改選其他職位。", "This creates a reporting loop. Choose another position."]],
+  [/employee is not active/, ["這位員工已離職，不能再指派任職。", "This employee has left and can't be assigned."]],
+  [/position is not active/, ["這個職位已停用，不能指派。", "This position is inactive and can't be assigned."]],
+  [/an assignment already starts on or after the transfer date/, ["這位員工在調職日當天或之後已經有主要任職，請調整日期。", "The employee already has a primary assignment starting on or after this date. Choose another date."]],
 ];
 
 const UNIQUE: [RegExp, Msg][] = [
   [/tenants_slug_key/, ["這個代碼已經有公司使用，請換一個。", "This code is already used by another company."]],
   [/employees_tenant_id_employee_no_key/, ["員工編號重複，請換一個。", "This employee number is already in use."]],
   [/job_grades_tenant_id_code_version_key/, ["這個職級代碼已經存在；要調整既有職級，請用「建立新版本」。", "This grade code already exists. To change an existing grade, use \"New version\"."]],
+  [/position_responsibilities_one_accountable/, ["每項職責只能有一個 A（最終負責），請先把原本的 A 改掉。", "Each responsibility can have only one A (Accountable). Change the existing A first."]],
+  [/position_responsibilities_position_id_responsibility_id_key/, ["這個職位已經設定過這項職責。", "This position already has this responsibility."]],
+  [/position_competencies_position_id_competency_id_key/, ["這個職位已經設定過這項能力要求。", "This position already requires this competency."]],
+  [/competency_levels_competency_id_level_key/, ["這個能力的這個等級已經存在。", "This level already exists for the competency."]],
+  [/policy_variables_tenant_id_key_version_key/, ["這個變數代碼已經存在；要調整請用「建立新版本」。", "This variable key already exists. Use \"New version\" to change it."]],
+  [/kpi_definitions_tenant_id_code_version_key/, ["這個 KPI 代碼已經存在；要調整請用「建立新版本」。", "This KPI code already exists. Use \"New version\" to change it."]],
   [/_code_key/, ["代碼重複，請換一個。", "This code is already in use."]],
 ];
 
 const CHECKS: [RegExp, Msg][] = [
+  // 沒命名的資料表層級檢查會叫「表名_check」：job_positions 是「不能向自己匯報」，其餘是生效期間
+  [/"job_positions_check"/, ["職位不能向自己匯報。", "A position can't report to itself."]],
+  [/weight/, ["權重必須介於 0 到 100。", "Weight must be between 0 and 100."]],
+  [/required_level|level/, ["等級必須大於或等於 1。", "Level must be 1 or higher."]],
+  [/raci/, ["RACI 只能是 R、A、C、I。", "RACI must be R, A, C or I."]],
+  [/category/, ["類別值不正確。", "Invalid category."]],
+  [/value_type/, ["值的類型不正確。", "Invalid value type."]],
   [/headcount/, ["編制人數不能小於 0。", "Headcount can't be negative."]],
   [/reports_to_position_id/, ["職位不能向自己匯報。", "A position can't report to itself."]],
   [/effective/, ["結束日不能早於生效日。", "End date can't be before the effective date."]],
   [/status/, ["狀態值不正確。", "Invalid status."]],
   [/role/, ["角色值不正確。", "Invalid role."]],
+  // 放最後：前面都沒對到時，「表名_check」視為生效期間檢查
+  [/"\w+_check"/, ["結束日不能早於生效日。", "End date can't be before the effective date."]],
 ];
 
 const COLUMN_LABELS: Record<string, Msg> = {
@@ -66,7 +85,8 @@ export function dbErrorMessage(error: DbError | null | undefined): string {
         return tr("這筆資料已被其他資料引用，無法刪除，請改用停用。", "This record is used elsewhere and can't be deleted. Deactivate it instead.");
       return tr("引用的資料不存在或不屬於本公司。", "The referenced record doesn't exist or belongs to another company.");
     case "23514":
-      for (const [re, m] of CHECKS) if (re.test(all)) return pick(m);
+      // 只比對約束名稱所在的 message，不看 details（裡面是資料內容）
+      for (const [re, m] of CHECKS) if (re.test(msg)) return pick(m);
       return tr("資料不符合規則。", "The data doesn't meet the rules.");
     case "23P01":
       return tr(
