@@ -17,8 +17,12 @@ const TABS = [
   { href: "/positions", zh: "職位", en: "Positions" },
   { href: "/employees", zh: "員工與任職", en: "Employees" },
   { href: "/process-owners", zh: "製程負責人", en: "Process owners" },
+  { href: "/competencies", zh: "能力", en: "Competencies" },
+  { href: "/responsibilities", zh: "職責", en: "Responsibilities" },
+  { href: "/kpis", zh: "KPI", en: "KPIs" },
   { href: "/policies", zh: "制度變數", en: "Policies" },
   { href: "/approvals", zh: "核准紀錄", en: "Approvals" },
+  { href: "/governance", zh: "制度檢查", en: "Checks" },
 ];
 
 export default function TenantLayout({ children }: { children: React.ReactNode }) {
