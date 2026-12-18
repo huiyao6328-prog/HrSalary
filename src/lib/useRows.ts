@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
+import { localName } from "@/lib/i18n";
 
 export type Row = Record<string, any>;
 export type Order = { column: string; ascending?: boolean }[];
@@ -39,7 +40,8 @@ export function toOptions(rows: Row[], label: (r: Row) => string, isActive: (r: 
   return rows.map((r) => ({ value: r.id, label: label(r), inactive: !isActive(r) }));
 }
 
-export const codeName = (r: Row) => `${r.code} ${r.name}`;
+/** 「代碼 名稱」，名稱依目前語言 */
+export const codeName = (r: Row) => `${r.code} ${localName(r)}`;
 
 export function today(): string {
   const d = new Date();

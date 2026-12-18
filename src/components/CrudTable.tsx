@@ -1,9 +1,10 @@
 "use client";
 
-import { Fragment, ReactNode, useState } from "react";
+import { Fragment, ReactNode, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { useTenant } from "@/lib/tenant";
+import { localName, tr, useI18n } from "@/lib/i18n";
 import type { Option, Row } from "@/lib/useRows";
 
 export type FieldDef = {
@@ -20,6 +21,8 @@ export type FieldDef = {
   hideInForm?: boolean;
   /** 只在新增時可填，編輯時鎖住 */
   createOnly?: boolean;
+  /** 資料雙語：資料表有 `${key}_en` 欄位時，表單自動多一格英文 */
+  bilingual?: boolean;
   format?: (row: Row) => ReactNode;
 };
 
@@ -69,7 +72,7 @@ export function optionLabel(options: Option[] | undefined, value: unknown): stri
   if (value === null || value === undefined || value === "") return "—";
   const o = options?.find((x) => x.value === value);
   if (!o) return "—";
-  return o.inactive ? `${o.label}（已停用）` : o.label;
+  return o.inactive ? `${o.label}${tr("（已停用）", " (inactive)")}` : o.label;
 }
 
 export default function CrudTable({
@@ -79,13 +82,14 @@ export default function CrudTable({
   fields,
   activeField = IS_ACTIVE,
   defaults = {},
-  addLabel = "新增",
+  addLabel,
   rowActions,
   expandRow,
-  emptyText = "目前沒有資料。",
+  emptyText,
   validate,
 }: Props) {
   const tenant = useTenant();
+  const { t } = useI18n();
   const [form, setForm] = useState<FormState | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
@@ -93,9 +97,25 @@ export default function CrudTable({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
+  const enColumns = useEnglishColumns(
+    table,
+    fields.filter((f) => f.bilingual).map((f) => f.key)
+  );
   const listFields = fields.filter((f) => !f.hideInList);
-  const formFields = fields.filter((f) => !f.hideInForm);
-  const labels = activeField?.labels ?? { on: "使用中", off: "已停用", deactivate: "停用", activate: "啟用" };
+  const formFields = fields
+    .filter((f) => !f.hideInForm)
+    .flatMap((f) =>
+      f.bilingual && enColumns.includes(f.key)
+        ? [f, { ...f, key: `${f.key}_en`, label: t(`${f.label}（英文）`, `${f.label} (English)`), required: false, placeholder: undefined, hint: undefined }]
+        : [f]
+    );
+  const labels = activeField?.labels ?? {
+    on: t("使用中", "Active"),
+    off: t("已停用", "Inactive"),
+    deactivate: t("停用", "Deactivate"),
+    activate: t("啟用", "Activate"),
+  };
+  const addText = addLabel ?? t("新增", "Add");
   const isActive = (r: Row) => !activeField || r[activeField.key] === activeField.on;
   const visible = rows.filter((r) => showInactive || isActive(r));
   const inactiveCount = rows.length - rows.filter(isActive).length;
@@ -119,9 +139,9 @@ export default function CrudTable({
   async function save() {
     if (!form) return;
     for (const fd of formFields) {
-      if (fd.required && !form[fd.key]?.trim()) return setMsg(`請填寫「${fd.label}」。`);
+      if (fd.required && !form[fd.key]?.trim()) return setMsg(t(`請填寫「${fd.label}」。`, `Please fill in "${fd.label}".`));
       if (fd.type === "number" && form[fd.key]?.trim() && !Number.isFinite(Number(form[fd.key])))
-        return setMsg(`「${fd.label}」必須是數字。`);
+        return setMsg(t(`「${fd.label}」必須是數字。`, `"${fd.label}" must be a number.`));
     }
     const payload: Record<string, unknown> = {};
     for (const fd of formFields) {
@@ -136,7 +156,7 @@ export default function CrudTable({
       : await supabase.from(table).insert({ ...payload, tenant_id: tenant.id }).select("id");
     if (res.error || !res.data?.length) {
       setBusy(false);
-      return setMsg(res.error ? dbErrorMessage(res.error) : "沒有權限執行此操作，或資料已不存在。");
+      return setMsg(res.error ? dbErrorMessage(res.error) : t("沒有權限執行此操作，或資料已不存在。", "No permission, or the record no longer exists."));
     }
     await reload();
     setBusy(false);
@@ -157,7 +177,7 @@ export default function CrudTable({
       .select("id");
     if (error || !data?.length) {
       setBusy(false);
-      return setMsg(error ? dbErrorMessage(error) : "沒有權限執行此操作，或資料已不存在。");
+      return setMsg(error ? dbErrorMessage(error) : t("沒有權限執行此操作，或資料已不存在。", "No permission, or the record no longer exists."));
     }
     await reload();
     setBusy(false);
@@ -174,10 +194,10 @@ export default function CrudTable({
       );
       return (
         <select value={value} onChange={(e) => set(e.target.value)} disabled={disabled}>
-          <option value="">{fd.required ? "請選擇" : "（無）"}</option>
+          <option value="">{fd.required ? t("請選擇", "Select…") : t("（無）", "(none)")}</option>
           {opts.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.inactive ? `${o.label}（已停用）` : o.label}
+              {o.inactive ? `${o.label}${t("（已停用）", " (inactive)")}` : o.label}
             </option>
           ))}
         </select>
@@ -200,8 +220,9 @@ export default function CrudTable({
     if (fd.format) return fd.format(row);
     const v = row[fd.key];
     if (fd.type === "select") return optionLabel(fd.options, v);
-    if (fd.type === "tags") return (v as string[] | null)?.join("、") || "—";
+    if (fd.type === "tags") return (v as string[] | null)?.join(t("、", ", ")) || "—";
     if (v === null || v === undefined || v === "") return "—";
+    if (`${fd.key}_en` in row) return localName(row, fd.key) || "—";
     return String(v);
   }
 
@@ -212,20 +233,20 @@ export default function CrudTable({
       <div className="toolbar">
         {tenant.canEdit && !form && (
           <button className="primary" onClick={openCreate}>
-            ＋ {addLabel}
+            ＋ {addText}
           </button>
         )}
         {activeField && inactiveCount > 0 && (
           <label className="muted">
             <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />{" "}
-            顯示{labels.off}（{inactiveCount}）
+            {t(`顯示${labels.off}`, `Show ${labels.off.toLowerCase()}`)} ({inactiveCount})
           </label>
         )}
       </div>
 
       {form && (
         <div className="card form">
-          <h3>{editingId ? "編輯" : addLabel}</h3>
+          <h3>{editingId ? t("編輯", "Edit") : addText}</h3>
           <div className="grid">
             {formFields.map((fd) => (
               <label key={fd.key}>
@@ -240,7 +261,7 @@ export default function CrudTable({
           </div>
           <div className="actions">
             <button className="primary" onClick={save} disabled={busy}>
-              {busy ? "儲存中…" : "儲存"}
+              {busy ? t("儲存中…", "Saving…") : t("儲存", "Save")}
             </button>
             <button
               onClick={() => {
@@ -250,7 +271,7 @@ export default function CrudTable({
               }}
               disabled={busy}
             >
-              取消
+              {t("取消", "Cancel")}
             </button>
           </div>
         </div>
@@ -264,7 +285,7 @@ export default function CrudTable({
             {listFields.map((fd) => (
               <th key={fd.key}>{fd.label}</th>
             ))}
-            {activeField && <th>狀態</th>}
+            {activeField && <th>{t("狀態", "Status")}</th>}
             <th></th>
           </tr>
         </thead>
@@ -272,7 +293,7 @@ export default function CrudTable({
           {visible.length === 0 && (
             <tr>
               <td colSpan={colCount} className="muted">
-                {emptyText}
+                {emptyText ?? t("目前沒有資料。", "No records yet.")}
               </td>
             </tr>
           )}
@@ -286,13 +307,13 @@ export default function CrudTable({
                 <td className="row-actions">
                   {expandRow && (
                     <button onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}>
-                      {expandedId === row.id ? "收合" : "明細"}
+                      {expandedId === row.id ? t("收合", "Collapse") : t("明細", "Details")}
                     </button>
                   )}
                   {tenant.canEdit && (
                     <>
                       <button onClick={() => openEdit(row)} disabled={busy}>
-                        編輯
+                        {t("編輯", "Edit")}
                       </button>
                       {activeField && (
                         <button onClick={() => toggleActive(row)} disabled={busy}>
@@ -315,4 +336,29 @@ export default function CrudTable({
       </table>
     </div>
   );
+}
+
+/**
+ * 檢查資料表是否已有英文欄位（例如 name_en）。
+ * 欄位不存在時 PostgREST 會回錯誤，這時表單就不顯示英文欄位。
+ */
+export function useEnglishColumns(table: string, keys: string[]): string[] {
+  const [found, setFound] = useState<string[]>([]);
+  const keyList = keys.join(",");
+  useEffect(() => {
+    if (!keyList) return;
+    let cancelled = false;
+    Promise.all(
+      keyList.split(",").map(async (k) => {
+        const { error } = await supabase.from(table).select(`${k}_en`).limit(0);
+        return error ? null : k;
+      })
+    ).then((r) => {
+      if (!cancelled) setFound(r.filter((k): k is string => !!k));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [table, keyList]);
+  return found;
 }

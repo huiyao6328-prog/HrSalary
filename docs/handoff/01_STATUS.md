@@ -88,9 +88,18 @@
   - 共用：`src/lib/errors.ts`（資料庫錯誤轉中文）、`src/components/CrudTable.tsx`（新增／編輯／停用，不提供刪除）。
   - 職級：狀態一律走 `transition_config`；新版本走 `create_job_grade_version`；退回、核准會詢問意見寫入 comment。
   - 權限：依 tenant_members.role 顯示按鈕（owner/admin/hr 可編輯；owner/admin/approver 可核准）。檢視者唯讀畫面尚未用第二個帳號實測。
+- 介面中英切換（2026-12-18）：右上角「English／中文」按鈕，選擇記在瀏覽器。寫法是 `t("中文", "English")`（`src/lib/i18n.tsx`），錯誤訊息也是中英對照。已實測所有頁面英文模式無殘留中文介面文字。
+- 資料雙語（畫面已預備）：表格會偵測資料表有沒有 `name_en` 欄位，有就自動多一格「名稱（英文）」；英文模式顯示 `name_en`，空白時退回 `name`。欄位加好後畫面不用改。
 - 下一步：階段 C 畫面（制度變數、核准紀錄、能力、職責 RACI、KPI、制度檢查）。
 - 請求給帳號 A：
   1. **職位的職級指向特定版本 id。** 職級改版啟用後，職位仍指向已封存的舊版本（畫面會標示黃色）。請決定：改成以職級代碼引用，或啟用新版時自動把職位換到新版本。
   2. **調職要兩步驟**（結束舊任職 → 新增新任職），目前在畫面做，新增失敗時畫面會把舊任職改回。建議提供 RPC 一次完成。
   3. **員工設為離職不會自動結束任職與製程負責人。** 是否要資料庫處理，或只靠制度檢查提示？
   4. **職位循環匯報**資料庫不擋，目前在畫面存檔前檢查；若要強制請加在資料庫。
+  5. **資料中英雙語（使用者要求）**：請加可空白的英文欄位，慣例 `name` = 中文（主要）、`name_en` = 英文（選填）。
+     - `name_en`：tenants、departments、processes、job_titles、job_grades、job_positions，以及階段 C 的 competencies、responsibilities、kpi_definitions。
+     - `description_en`：job_grades、industry_templates、policy_variables、competency_levels（說明）。industry_templates 另加 `name_en`。
+     - 模板內容改成雙語，例如 `{"name":"生產部","name_en":"Production"}`，`apply_industry_template` 一併複製 `name_en`；JG1–JG10 也帶中英名稱。
+     - `create_job_grade_version`、`create_kpi_definition_version` 複製舊版的 `name_en`（目前畫面在建立後另外補寫）。
+     - `create_tenant` 加 `p_name_en` 參數（選填）。
+     - 員工姓名不翻譯，不需要英文欄位。

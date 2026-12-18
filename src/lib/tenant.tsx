@@ -15,12 +15,12 @@ export type TenantInfo = {
   canApprove: boolean;
 };
 
-export const ROLE_LABELS: Record<MemberRole, string> = {
-  owner: "擁有者",
-  admin: "管理員",
-  hr: "人資",
-  approver: "核准者",
-  viewer: "檢視者",
+export const ROLE_LABELS: Record<MemberRole, [zh: string, en: string]> = {
+  owner: ["擁有者", "Owner"],
+  admin: ["管理員", "Admin"],
+  hr: ["人資", "HR"],
+  approver: ["核准者", "Approver"],
+  viewer: ["檢視者", "Viewer"],
 };
 
 export const TenantContext = createContext<TenantInfo | null>(null);
