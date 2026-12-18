@@ -1,22 +1,25 @@
 # 目前狀態（只保留最新進度；完成的事直接刪掉）
 
-最後更新：2026-12-17（深夜，帳號 A 自主進行階段 C）
+最後更新：2026-12-18（帳號 A：資料雙語與帳號 B 請求的資料庫處理）
 
 ## 進行中
 - 階段 A、B、C 已合併進 `main`。
+- 資料雙語、帳號 B 的資料庫請求、In-Charge 最低職級規則已完成並合併進 `main`。細節見 `docs/handoff/04_A_TO_B_20261218.md`。
 - 帳號 A：階段 C（制度變數與核准流程、能力、職責與 RACI、KPI、制度檢查）資料庫已完成並套用到 Supabase，已合併進 `main`（使用者指示直接合併；「待使用者確認」清單仍待使用者看過）。
 
 ## 下一步
-1. 帳號 B 依「階段 B 資料表介面」做階段 B 畫面（套用模板按鈕 → 部門／製程 → 職稱／職級 → 職位 → 員工與任職），再依「階段 C 介面」做制度變數、核准、能力、職責、KPI、制度檢查畫面。
-2. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
-3. 薪資引擎：等使用者提供公式。
+1. 帳號 B：讀 `docs/handoff/04_A_TO_B_20261218.md`，改用新的資料庫功能（調職、職級版本、雙語欄位）後，繼續階段 C 畫面。
+2. 帳號 B 的階段 C 畫面：制度變數、核准紀錄、能力、職責 RACI、KPI、制度檢查（資料庫介面見「階段 C 介面」）。
+3. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
+4. 薪資引擎：等使用者提供公式。
 
 ## 卡住／待確認
 - 使用者需在 Supabase 後台手動開啟「外洩密碼保護」（Authentication 設定）；正式上線前也要重新打開信箱驗證。
 - 測試帳號 hrsalary-test@example.com 與「測試公司」（代碼 acctb-test）仍在資料庫，上線前要刪除。
 - 薪資規則（項目、公式、加班、獎金、扣項）等使用者提供。
 - 階段 C 我自行做的決定請使用者確認，見下方「待使用者確認」。
-- In-Charge 與 Supervisor 是否不同職級待確認。
+- In-Charge 對應 JG6（使用者 2026-12-18 確認），Supervisor（JG7）較高。模板 JG6 已改為「組長／製程負責人 / Team Leader / In-Charge」。此改動只影響之後新套用模板的公司；已套用的公司（含測試公司）不變。
+- 模板中英對照為我採用帳號 B 的建議翻譯（生產部、品保部、生管部、工務部、人資部、行政部；JG7 主任等），請使用者確認用詞。
 
 ## 資料庫
 已套用到 Supabase 的 migration（檔名版本號 = 資料庫版本號）：
@@ -27,6 +30,10 @@
 - `20261217165614_stage_c2_competency_responsibility_kpi`
 - `20261217165917_stage_c3_governance_check`
 - `20261217170123_stage_c4_rls_initplan_fix`
+- `20261218001031_i18n_bilingual_columns_and_template`
+- `20261218001247_i18n_b_requests_grade_resolution_transfer_cycle`
+- `20261218001607_template_jg6_in_charge`
+- `20261218002004_in_charge_min_grade_rule`
 - 安全檢查剩餘警告為刻意保留：所有 RPC（`create_tenant`、`apply_industry_template`、`transition_config` 等）與 RLS 輔助函式都要開放給登入使用者，函式內部自行檢查角色。
 - 效能檢查剩餘 INFO（外鍵沒有索引）：目前資料量小，暫不處理，之後有慢查詢再補。
 
@@ -61,7 +68,7 @@
 
 **KPI：** `kpi_definitions`（有版本：code、name、formula_text、unit、data_source、frequency、higher_is_better）、`position_kpis`（職位的 KPI 權重 0–100、目標值、生效期間）。
 
-**制度檢查：** `governance_check(p_tenant, p_on)` 回傳 severity（error/warning/info）、rule_code、message（中文）、entity_table、entity_id。13 條規則：POSITION_NO_GRADE、POSITION_GRADE_NOT_ACTIVE、GRADE_MISMATCH、REPORTING_CYCLE、RESP_NO_ACCOUNTABLE、RESP_NO_RESPONSIBLE、KPI_WEIGHT_SUM、PROCESS_NO_INCHARGE、OVER_HEADCOUNT、EMPLOYEE_NO_ASSIGNMENT、COMPETENCY_GAP、DEPARTMENT_NO_POSITION、POLICY_WEIGHT_SUM。這是規則式檢查，不是 AI 模型。
+**制度檢查：** `governance_check(p_tenant, p_on)` 回傳 severity（error/warning/info）、rule_code、message（中文）、entity_table、entity_id。14 條規則（含新增的 INCHARGE_GRADE_LOW）：POSITION_NO_GRADE、POSITION_GRADE_NOT_ACTIVE、GRADE_MISMATCH、REPORTING_CYCLE、RESP_NO_ACCOUNTABLE、RESP_NO_RESPONSIBLE、KPI_WEIGHT_SUM、PROCESS_NO_INCHARGE、OVER_HEADCOUNT、EMPLOYEE_NO_ASSIGNMENT、COMPETENCY_GAP、DEPARTMENT_NO_POSITION、POLICY_WEIGHT_SUM、INCHARGE_GRADE_LOW（製程負責人的職級低於制度變數 `in_charge_min_grade`，預設範例值 JG6；變數核准啟用後才檢查）。回傳欄位有 `message`（中文）與 `message_en`（英文）。這是規則式檢查，不是 AI 模型。
 
 ## 待使用者確認（帳號 A 自行決定的事，睡醒後請看）
 1. **核准者可以是建立者本人**（預設）。你目前是一人公司，強制換人會卡住。若要嚴格分權，把制度變數 `approval_require_different_user` 改成 true 並核准啟用即可，不用改程式。
@@ -70,14 +77,13 @@
 4. **範例制度變數全部是草稿，沒有生效。** 包含文件中的 85%／100%／115% 與 70／20／10，這些是文件寫的初步假設，不是正式政策。制度檢查因此會提示「績效權重尚未啟用」，這是正常的。
 5. **制度檢查用規則，不用 AI 模型。** 規則能抓大部分結構問題，不需要 API 金鑰也不會有額外費用。AI 分析留待之後再看是否需要。
 6. **送審前必須先填生效日**，因為核准後生效日不能改。
-7. **我沒有把階段 C 合併進 main**，等你看過上面幾點再決定。
-8. **外洩密碼保護與測試資料清理**仍需你手動處理（見上方「卡住／待確認」）。
+7. **外洩密碼保護與測試資料清理**仍需你手動處理（見上方「卡住／待確認」）。
 
 ## 各帳號分區
 ### 帳號 A
 - 分支：從 `main` 開 `claude/acct-a-*`
 - 工作範圍：資料庫、RLS、版本核准機制、薪資邏輯。
-- 目前：階段 C 資料庫完成並已合併；等待薪資公式。
+- 目前：資料雙語、模板中英對照、帳號 B 的資料庫請求、In-Charge 規則已完成並已合併；薪資引擎等公式。
 
 ### 帳號 B（YAO）
 - 分支：從 `main` 開 `claude/acct-b-*`
