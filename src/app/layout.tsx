@@ -1,10 +1,13 @@
+import "./globals.css";
+import { I18nProvider } from "@/lib/i18n";
+
 export const metadata = { title: "HrSalary" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-Hant">
-      <body style={{ fontFamily: "sans-serif", maxWidth: 720, margin: "40px auto", padding: "0 16px" }}>
-        {children}
+      <body>
+        <I18nProvider>{children}</I18nProvider>
       </body>
     </html>
   );

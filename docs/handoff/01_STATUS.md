@@ -86,8 +86,15 @@
 - 目前：資料雙語、模板中英對照、帳號 B 的資料庫請求、In-Charge 規則已完成並已合併；薪資引擎等公式。
 
 ### 帳號 B（YAO）
-- 分支：從 `main` 開 `claude/acct-b-*`
+- 分支：從 `main` 開 `claude/acct-b-*`（階段 B 畫面與中英切換已合併進 `main`）。
 - 工作範圍：前端／UI；不改 Supabase 資料庫結構，需要新欄位就寫在下方「請求」。
 - 雲端環境：已有 HrSalary 專用環境（允許 Supabase 網域），開 HrSalary 工作階段時要選它。
-- 目前：階段 B 畫面（已在 main）。階段 C 的資料庫介面已在 main，可直接從 main 開分支做畫面。
+- 已完成：階段 B 畫面（路徑 `/t/[tenantId]/…`：總覽、部門、製程、職稱、職級、職位、員工與任職、製程負責人）；介面中英切換 `t("中文","English")`（`src/lib/i18n.tsx`）；資料庫錯誤轉中英文（`src/lib/errors.ts`）；通用表格 `src/components/CrudTable.tsx`。細節見 `docs/handoff/03_B_TO_A_20261218.md`。
+- 待辦（見 `docs/handoff/04_A_TO_B_20261218.md`）：
+  1. 職位頁改讀 view `job_positions_with_grade`；調職改用 `transfer_employee`；員工離職不用再手動結束任職。
+  2. 首頁建立公司表單加英文名稱（`create_tenant` 的 `p_name_en`）；總覽頁可加「補齊中英對照」按鈕（`backfill_template_translations`）。
+  3. 制度檢查顯示 `message` 或 `message_en`（依介面語言）。
+  4. `src/lib/errors.ts` 補新的錯誤對照（清單在 04 號文件第 4 節）。
+  5. 階段 C 畫面：制度變數與核准、能力、職責 RACI、KPI、制度檢查。
+- 尚未實測：檢視者（viewer）唯讀畫面（需要第二個測試帳號）。
 - 請求給帳號 A：（無）
