@@ -23,6 +23,7 @@ const TABS = [
   { href: "/kpis", zh: "KPI", en: "KPIs" },
   { href: "/policies", zh: "制度變數", en: "Policies" },
   { href: "/approvals", zh: "核准紀錄", en: "Approvals" },
+  { href: "/members", zh: "成員", en: "Members" },
   { href: "/governance", zh: "制度檢查", en: "Checks" },
 ];
 
@@ -46,7 +47,7 @@ export default function TenantLayout({ children }: { children: React.ReactNode }
       if (t.error || m.error) return setError(dbErrorMessage(t.error ?? m.error));
       if (!t.data || !m.data) return setError("not_member");
       const role = m.data.role as MemberRole;
-      setTenant({ ...t.data, role, ...rolePermissions(role) });
+      setTenant({ ...t.data, role, userId: uid, ...rolePermissions(role) });
     })();
   }, [tenantId, router]);
 

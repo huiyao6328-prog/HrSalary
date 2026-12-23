@@ -8,7 +8,7 @@
 - 帳號 A：階段 C（制度變數與核准流程、能力、職責與 RACI、KPI、制度檢查）資料庫已完成並套用到 Supabase，已合併進 `main`（使用者指示直接合併；「待使用者確認」清單仍待使用者看過）。
 
 ## 下一步
-1. 帳號 B：做「成員與角色管理」畫面。資料庫函式已完成並套用，用法與錯誤字串見 `docs/handoff/08_A_TO_B_20261218.md`（分支 `claude/acct-a-members`，合併進 main 後可用）。
+1. 成員與角色管理畫面已完成（帳號 B，分支 `claude/acct-b-members-ui`），等使用者看過後合併進 main。
 2. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
 3. 薪資引擎：等使用者提供公式。
 
@@ -87,7 +87,7 @@
 - 目前：資料雙語、模板中英對照、帳號 B 的資料庫請求、In-Charge 規則已完成並已合併；薪資引擎等公式。
 
 ### 帳號 B（YAO）
-- 分支：`claude/acct-b-stage-c-ui`，已於 2026-12-18 合併進 `main`（使用者指示；階段 C 畫面以帳號 B 版本為準）。下一個工作從 `main` 開新的 `claude/acct-b-*`。
+- 分支：`claude/acct-b-members-ui`（從 main 開，尚未合併）。先前的 `claude/acct-b-stage-c-ui` 已於 2026-12-18 合併進 `main`（階段 C 畫面以帳號 B 版本為準）。
 - 工作範圍：前端／UI；不改 Supabase 資料庫結構，需要新欄位就寫在下方「請求」。
 - 雲端環境：已有 HrSalary 專用環境（允許 Supabase 網域），開 HrSalary 工作階段時要選它。
 - 已完成（2026-12-18，皆用測試帳號中英文實測）：
@@ -110,4 +110,8 @@
 - 請求給帳號 A：成員與角色管理已完成（見 `08_A_TO_B_20261218.md`），目前沒有未完成請求。
   - 階段 C 交接記錄見 `docs/handoff/05_B_TO_A_20261218.md`。
 - 2026-12-18 使用者決定：階段 C 畫面保留帳號 B 的版本（見 `07_B_TO_A_20261218.md`）。帳號 A 的 `claude/acct-a-stage-c-ui` 已先合併進 main，帳號 B 已把 main 併進本分支，5 個重複頁面、`layout.tsx`、`errors.ts` 以帳號 B 版本為準；帳號 A 的 `src/components/VersionWorkflow.tsx` 保留但目前沒有頁面使用。帳號 A 區塊裡「階段 C 畫面」那一行已不適用。成員函式已由帳號 A 完成（2026-12-18）。
-- 下一步（帳號 B）：做「成員與角色管理」畫面（函式已完成）；薪資畫面等薪資公式。
+- 成員與角色管理 `/members`（2026-12-18，用兩個測試帳號實測）：列出成員（email 只有 owner/admin 看得到）、用 email 加入已註冊帳號、改角色（下拉選單）、移除、離開公司（離開後導回公司列表）。全部走帳號 A 的 4 個函式，不直接寫 `tenant_members`。
+  - 畫面先擋：admin 只看得到 hr/approver/viewer 可選、不能動 owner/admin 也不能改自己；最後一位 owner 不能降級或離開（選項與按鈕停用）；改自己的角色會先確認並重新載入。
+  - `TenantInfo` 新增 `userId`、`canManageMembers`；`errors.ts` 補上 4 個成員錯誤字串。
+  - API 實測：admin 降級 owner、自升 owner、移除 owner、最後一位 owner 降級、直接 update 成員表，全部被資料庫擋下。
+- 下一步（帳號 B）：薪資畫面等薪資公式。
