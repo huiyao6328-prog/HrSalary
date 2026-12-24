@@ -21,6 +21,7 @@ const TABS = [
   { href: "/shifts", zh: "班制與班表", en: "Shifts" },
   { href: "/power", zh: "電費與面積", en: "Power & area" },
   { href: "/org", zh: "組織圖", en: "Org chart" },
+  { href: "/org-cards", zh: "組織卡片圖", en: "Org cards" },
   { href: "/headcount", zh: "部門人數圖", en: "Headcount" },
   { href: "/process-owners", zh: "製程負責人", en: "Process owners" },
   { href: "/competencies", zh: "能力", en: "Competencies" },

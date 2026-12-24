@@ -16,6 +16,8 @@
 
 - 帳號 A（分支 `claude/acct-a-forms`）：第三批「表格與職責樹」已完成：`/forms`（版本管理＋項目編輯）、`/form-fill`（填寫與更正）、`/duty-tree`（職責樹）、職責頁新增「用到的表格」分頁；migration `20261224171536` 已套用。`ct company` 有三張虛構表格：QC-001、MT-001 已啟用，SAF-001 停在「待核准」等使用者核准。
 
+- 帳號 A（分支 `claude/acct-a-org-interact`）：`/org-cards` 組織卡片圖（左鍵編輯、右鍵選欄位）已完成，migration `20261224172556` 已套用。
+
 ## 下一步
 1. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
 2. 薪資引擎：等使用者提供公式。
@@ -79,7 +81,7 @@
 **制度檢查：** `governance_check(p_tenant, p_on)` 回傳 severity（error/warning/info）、rule_code、message（中文）、entity_table、entity_id。14 條規則（含新增的 INCHARGE_GRADE_LOW）：POSITION_NO_GRADE、POSITION_GRADE_NOT_ACTIVE、GRADE_MISMATCH、REPORTING_CYCLE、RESP_NO_ACCOUNTABLE、RESP_NO_RESPONSIBLE、KPI_WEIGHT_SUM、PROCESS_NO_INCHARGE、OVER_HEADCOUNT、EMPLOYEE_NO_ASSIGNMENT、COMPETENCY_GAP、DEPARTMENT_NO_POSITION、POLICY_WEIGHT_SUM、INCHARGE_GRADE_LOW（製程負責人的職級低於制度變數 `in_charge_min_grade`，預設範例值 JG6；變數核准啟用後才檢查）。回傳欄位有 `message`（中文）與 `message_en`（英文）。這是規則式檢查，不是 AI 模型。
 
 ## 待使用者確認（帳號 A 自行決定的事，睡醒後請看）
-- 第三批：項目型態只有勾選／數字／文字／選單；原示範組織圖的「左鍵編輯、右鍵改欄位」互動沒做。見 `02_DECISIONS.md` 2026-12-24 第三批。
+- 第三批：項目型態只有勾選／數字／文字／選單。見 `02_DECISIONS.md` 2026-12-24 第三批。
 - 機械設備第一批：班制設在部門（回覆中斷，暫定）；占用面積做法（機械面積＋操作空間＋廠房樓層，走道另算）；表格項目型態。見 `02_DECISIONS.md` 2026-12-24。
 1. **核准者可以是建立者本人**（預設）。你目前是一人公司，強制換人會卡住。若要嚴格分權，把制度變數 `approval_require_different_user` 改成 true 並核准啟用即可，不用改程式。
 2. **能力、職責、職稱、部門、職位不做版本**，只用「停用」加稽核紀錄；只有職級、KPI 定義、制度變數有版本與核准，因為這三項直接影響薪資與獎金。若你希望能力標準也要核准流程，告訴我。
