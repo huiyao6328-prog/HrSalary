@@ -46,6 +46,9 @@ type Props = {
   activeField?: ActiveField | null;
   defaults?: Record<string, string>;
   addLabel?: string;
+  /** 提供後，工具列右側出現搜尋框；回傳可被搜尋的文字 */
+  searchText?: (row: Row) => string;
+  searchPlaceholder?: string;
   rowActions?: (row: Row) => ReactNode;
   expandRow?: (row: Row) => ReactNode;
   emptyText?: string;
@@ -101,6 +104,8 @@ export default function CrudTable({
   activeField = IS_ACTIVE,
   defaults = {},
   addLabel,
+  searchText,
+  searchPlaceholder,
   rowActions,
   expandRow,
   emptyText,
@@ -140,6 +145,8 @@ export default function CrudTable({
   const addText = addLabel ?? t("新增", "Add");
   const isActive = (r: Row) => !activeField || r[activeField.key] === activeField.on;
   const grid = useGrid();
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
   const sortGetters: Record<string, (r: Row) => unknown> = {};
   for (const fd of listFields) {
     sortGetters[fd.key] =
@@ -154,7 +161,7 @@ export default function CrudTable({
   }
   sortGetters.__status = (r: Row) => (isActive(r) ? 1 : 0);
   const visible = grid.sortRows(
-    rows.filter((r) => showInactive || isActive(r)),
+    rows.filter((r) => (showInactive || isActive(r)) && (!q || !searchText || searchText(r).toLowerCase().includes(q))),
     sortGetters
   );
   const inactiveCount = rows.length - rows.filter(isActive).length;
@@ -303,6 +310,15 @@ export default function CrudTable({
             <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />{" "}
             {t(`顯示${labels.off}`, `Show ${labels.off.toLowerCase()}`)} ({inactiveCount})
           </label>
+        )}
+        {searchText && (
+          <input
+            type="search"
+            className="search-box"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={searchPlaceholder ?? t("搜尋", "Search")}
+          />
         )}
       </div>
 
