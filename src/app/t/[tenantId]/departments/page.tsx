@@ -30,7 +30,7 @@ export default function DepartmentsPage() {
           { key: "code", label: t("代碼", "Code"), required: true, placeholder: t("例如 PROD", "e.g. PROD") },
           { key: "name", label: t("名稱", "Name"), required: true, bilingual: true },
           { key: "parent_id", label: t("上級部門", "Parent department"), type: "select", options: toOptions(rows, codeName), excludeSelf: true },
-          { key: "sort_order", label: t("排序", "Sort order"), type: "number", hint: t("數字越小越前面", "Smaller numbers come first") },
+          { key: "sort_order", label: t("排序", "Sort order"), type: "number", hint: t("數字越小越前面；填入已被使用的數字，原本的會自動加 1 往後排", "Smaller numbers come first. If the number is taken, existing ones shift back by 1") },
         ]}
       />
     </>
