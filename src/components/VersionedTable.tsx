@@ -256,6 +256,40 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
         ? t("編輯草稿", "Edit draft")
         : t(`建立「${form?.base?.[keyField]}」的新版本`, `New version of ${form?.base?.[keyField]}`);
 
+  const formCard = form ? (
+    <div className="card form">
+      <h3>{formTitle}</h3>
+      {form.mode === "version" && (
+        <p className="muted">
+          {t(
+            `以${versionLabel(form.base!.version)}為基礎；新版本為草稿，需送審核准後才會生效。灰色欄位沿用原版本，建立後可在草稿中修改。`,
+            `Based on ${versionLabel(form.base!.version)}. The new version starts as a draft and takes effect only after approval. Greyed fields are copied and can be edited in the draft.`
+          )}
+        </p>
+      )}
+      <div className="grid">
+        {formFields.map((f) => (
+          <label key={f.key}>
+            <span>
+              {f.label}
+              {(f.required || (form.mode === "version" && f.key === "change_reason")) && <em className="req">*</em>}
+            </span>
+            {renderInput(f)}
+            {f.hint && <small className="muted">{f.hint}</small>}
+          </label>
+        ))}
+      </div>
+      <div className="actions">
+        <button className="primary" onClick={save} disabled={busy}>
+          {busy ? t("儲存中…", "Saving…") : t("儲存", "Save")}
+        </button>
+        <button onClick={() => setForm(null)} disabled={busy}>
+          {t("取消", "Cancel")}
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div>
       <div className="toolbar">
@@ -272,39 +306,7 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
         )}
       </div>
 
-      {form && (
-        <div className="card form">
-          <h3>{formTitle}</h3>
-          {form.mode === "version" && (
-            <p className="muted">
-              {t(
-                `以${versionLabel(form.base!.version)}為基礎；新版本為草稿，需送審核准後才會生效。灰色欄位沿用原版本，建立後可在草稿中修改。`,
-                `Based on ${versionLabel(form.base!.version)}. The new version starts as a draft and takes effect only after approval. Greyed fields are copied and can be edited in the draft.`
-              )}
-            </p>
-          )}
-          <div className="grid">
-            {formFields.map((f) => (
-              <label key={f.key}>
-                <span>
-                  {f.label}
-                  {(f.required || (form.mode === "version" && f.key === "change_reason")) && <em className="req">*</em>}
-                </span>
-                {renderInput(f)}
-                {f.hint && <small className="muted">{f.hint}</small>}
-              </label>
-            ))}
-          </div>
-          <div className="actions">
-            <button className="primary" onClick={save} disabled={busy}>
-              {busy ? t("儲存中…", "Saving…") : t("儲存", "Save")}
-            </button>
-            <button onClick={() => setForm(null)} disabled={busy}>
-              {t("取消", "Cancel")}
-            </button>
-          </div>
-        </div>
-      )}
+      {form && form.mode === "create" && formCard}
 
       {msg && <p className="error">{msg}</p>}
 
@@ -334,6 +336,12 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
             </tr>
           )}
           {visible.map((r) => {
+            if (form && form.mode !== "create" && form.base?.id === r.id)
+              return (
+                <tr key={r.id} className="editing-row">
+                  <td colSpan={columns.length + 7}>{formCard}</td>
+                </tr>
+              );
             const s = statusInfo(r.status);
             return (
               <tr key={r.id} className={r.status === "archived" ? "inactive" : ""}>
