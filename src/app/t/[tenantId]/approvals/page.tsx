@@ -23,6 +23,7 @@ export default function ApprovalsPage() {
   const grades = useRows("job_grades", tenant.id);
   const kpis = useRows("kpi_definitions", tenant.id);
   const policies = useRows("policy_variables", tenant.id);
+  const forms = useRows("forms", tenant.id);
   const [me, setMe] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
 
@@ -34,6 +35,7 @@ export default function ApprovalsPage() {
     job_grades: { label: t("職級", "Job grade"), rows: grades.rows, key: "code" },
     kpi_definitions: { label: "KPI", rows: kpis.rows, key: "code" },
     policy_variables: { label: t("制度變數", "Policy variable"), rows: policies.rows, key: "key" },
+    forms: { label: t("表格", "Form"), rows: forms.rows, key: "code" },
   };
 
   const entity = (r: Row) => {
