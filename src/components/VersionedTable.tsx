@@ -16,7 +16,7 @@ import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
  * 只有草稿可以編輯、刪除；已生效的要「建立新版本」。
  */
 
-export type VTable = "job_grades" | "kpi_definitions" | "policy_variables";
+export type VTable = "job_grades" | "kpi_definitions" | "policy_variables" | "forms";
 
 export type VField = {
   key: string;

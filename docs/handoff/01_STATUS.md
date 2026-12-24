@@ -12,7 +12,9 @@
 
 - 帳號 A（使用者要求，分支 `claude/acct-a-equipment`）：第一批「機械設備」進行中。已完成：資料表 `equipment`、`work_cells`（已套用，版本 20261224165622）、`/equipment` 與 `/work-cells` 兩頁、機械建議人力計算（`src/lib/equipment.ts`）；`ct company` 已填入 20 台範例機械與 1 個作業單元（全部虛構）。新組織圖已做：`/headcount` 部門人數圖（部門／職稱／編制與現有／機械，垂直水平可切換，基準日可選）。給帳號 B：這些畫面是帳號 A 應使用者要求做的。
 
-- 帳號 A（分支 `claude/acct-a-shifts-power`）：第二批「班制與班表、電費與面積」已完成：`/shifts`、`/power` 兩頁；migration `20261224170629` 已套用。`ct company` 的 PPC 部門已建三班制範例（早 6／中 5／晚 3 人，虛構）。`ct company` 的電費參數（electricity_rate 等）還沒生效，要先到制度變數頁補齊範例、核准、啟用。第三批（表格填寫與職責樹）尚未開始。
+- 帳號 A（分支 `claude/acct-a-shifts-power`）：第二批「班制與班表、電費與面積」已完成：`/shifts`、`/power` 兩頁；migration `20261224170629` 已套用。`ct company` 的 PPC 部門已建三班制範例（早 6／中 5／晚 3 人，虛構）。`ct company` 的電費參數（electricity_rate 等）還沒生效，要先到制度變數頁補齊範例、核准、啟用。
+
+- 帳號 A（分支 `claude/acct-a-forms`）：第三批「表格與職責樹」已完成：`/forms`（版本管理＋項目編輯）、`/form-fill`（填寫與更正）、`/duty-tree`（職責樹）、職責頁新增「用到的表格」分頁；migration `20261224171536` 已套用。`ct company` 有三張虛構表格：QC-001、MT-001 已啟用，SAF-001 停在「待核准」等使用者核准。
 
 ## 下一步
 1. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
@@ -77,6 +79,7 @@
 **制度檢查：** `governance_check(p_tenant, p_on)` 回傳 severity（error/warning/info）、rule_code、message（中文）、entity_table、entity_id。14 條規則（含新增的 INCHARGE_GRADE_LOW）：POSITION_NO_GRADE、POSITION_GRADE_NOT_ACTIVE、GRADE_MISMATCH、REPORTING_CYCLE、RESP_NO_ACCOUNTABLE、RESP_NO_RESPONSIBLE、KPI_WEIGHT_SUM、PROCESS_NO_INCHARGE、OVER_HEADCOUNT、EMPLOYEE_NO_ASSIGNMENT、COMPETENCY_GAP、DEPARTMENT_NO_POSITION、POLICY_WEIGHT_SUM、INCHARGE_GRADE_LOW（製程負責人的職級低於制度變數 `in_charge_min_grade`，預設範例值 JG6；變數核准啟用後才檢查）。回傳欄位有 `message`（中文）與 `message_en`（英文）。這是規則式檢查，不是 AI 模型。
 
 ## 待使用者確認（帳號 A 自行決定的事，睡醒後請看）
+- 第三批：項目型態只有勾選／數字／文字／選單；原示範組織圖的「左鍵編輯、右鍵改欄位」互動沒做。見 `02_DECISIONS.md` 2026-12-24 第三批。
 - 機械設備第一批：班制設在部門（回覆中斷，暫定）；占用面積做法（機械面積＋操作空間＋廠房樓層，走道另算）；表格項目型態。見 `02_DECISIONS.md` 2026-12-24。
 1. **核准者可以是建立者本人**（預設）。你目前是一人公司，強制換人會卡住。若要嚴格分權，把制度變數 `approval_require_different_user` 改成 true 並核准啟用即可，不用改程式。
 2. **能力、職責、職稱、部門、職位不做版本**，只用「停用」加稽核紀錄；只有職級、KPI 定義、制度變數有版本與核准，因為這三項直接影響薪資與獎金。若你希望能力標準也要核准流程，告訴我。

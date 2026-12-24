@@ -10,6 +10,12 @@ const RAISED: [RegExp, Msg][] = [
   [/not allowed/, ["沒有權限執行此操作。", "You don't have permission to do this."]],
   [/department already has an active shift pattern/, ["這個部門已經有使用中的班制。要換班制，請先停用原本的。", "This department already has an active shift pattern. Deactivate it first."]],
   [/shifts must be 2 or 3/, ["班制只能是二班或三班。", "Only two-shift or three-shift patterns are supported."]],
+  [/form is not active/, ["這張表格目前沒有生效，不能填寫。請先核准並啟用。", "This form is not active, so it can't be filled in. Approve and activate it first."]],
+  [/required item missing: (.+)/, ["必填項目沒填：$1", "Required item missing: $1"]],
+  [/value out of range for (.+)/, ["「$1」的數值超出範圍。", "Value out of range for \"$1\"."]],
+  [/invalid option for (.+)/, ["「$1」選了不在清單內的選項。", "Invalid option for \"$1\"."]],
+  [/invalid value for (.+)/, ["「$1」的內容格式不對。", "Invalid value for \"$1\"."]],
+  [/correction must use the same form version/, ["更正必須使用同一個版本的表格。", "A correction must use the same form version."]],
   [/not authenticated/, ["請先登入。", "Please sign in first."]],
   [/approved configuration content is immutable/, ["已送審或核准的內容不能修改，請建立新版本。", "Submitted or approved content can't be changed. Create a new version instead."]],
   [/invalid status transition/, ["不允許的狀態變更。", "This status change isn't allowed."]],
@@ -37,6 +43,8 @@ const UNIQUE: [RegExp, Msg][] = [
   [/position_responsibilities_position_id_responsibility_id_key/, ["這個職位已經設定過這項職責。", "This position already has this responsibility."]],
   [/position_competencies_position_id_competency_id_key/, ["這個職位已經設定過這項能力要求。", "This position already requires this competency."]],
   [/competency_levels_competency_id_level_key/, ["這個能力的這個等級已經存在。", "This level already exists for the competency."]],
+  [/forms_tenant_id_code_version_key/, ["這個表格代碼已經存在；要調整請用「建立新版本」。", "This form code already exists. Use \"New version\" to change it."]],
+  [/responsibility_forms_responsibility_id_form_code_key/, ["這項職責已經設定過這張表格。", "This responsibility already uses this form."]],
   [/policy_variables_tenant_id_key_version_key/, ["這個變數代碼已經存在；要調整請用「建立新版本」。", "This variable key already exists. Use \"New version\" to change it."]],
   [/kpi_definitions_tenant_id_code_version_key/, ["這個 KPI 代碼已經存在；要調整請用「建立新版本」。", "This KPI code already exists. Use \"New version\" to change it."]],
   [/_code_key/, ["代碼重複，請換一個。", "This code is already in use."]],
@@ -80,7 +88,10 @@ export function dbErrorMessage(error: DbError | null | undefined): string {
   const msg = error.message ?? "";
   const all = `${msg} ${error.details ?? ""}`;
 
-  for (const [re, m] of RAISED) if (re.test(msg)) return pick(m);
+  for (const [re, m] of RAISED) {
+    const hit = msg.match(re);
+    if (hit) return pick(m).replace("$1", hit[1] ?? "");
+  }
 
   switch (error.code) {
     case "23505":
