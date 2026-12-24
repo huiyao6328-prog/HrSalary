@@ -1,0 +1,62 @@
+# 資料庫介面（單一來源：資料表、函式、migration 清單）
+
+新增或修改資料庫時，只在這份更新；`01_STATUS.md` 不重複記。
+
+## 資料庫
+已套用到 Supabase 的 migration（檔名版本號 = 資料庫版本號）：
+- `20261217160607_stage_a_platform_foundation`
+- `20261217163907_stage_a_security_hardening`
+- `20261217164443_stage_b_org_and_job_architecture`
+- `20261217165437_stage_c1_policy_and_approval_workflow`
+- `20261217165614_stage_c2_competency_responsibility_kpi`
+- `20261217165917_stage_c3_governance_check`
+- `20261217170123_stage_c4_rls_initplan_fix`
+- `20261218001031_i18n_bilingual_columns_and_template`
+- `20261218001247_i18n_b_requests_grade_resolution_transfer_cycle`
+- `20261218001607_template_jg6_in_charge`
+- `20261218002004_in_charge_min_grade_rule`
+- `20261218124043_member_management_functions`（成員函式；`tenant_members` 取消直接寫入）
+- 安全檢查剩餘警告為刻意保留：所有 RPC（`create_tenant`、`apply_industry_template`、`transition_config` 等）與 RLS 輔助函式都要開放給登入使用者，函式內部自行檢查角色。
+- 效能檢查剩餘 INFO（外鍵沒有索引）：目前資料量小，暫不處理，之後有慢查詢再補。
+
+## 階段 B 資料表介面（皆有 tenant_id、RLS、稽核；讀取＝公司成員，寫入＝owner/admin/hr，更新另含 approver）
+- `apply_industry_template(p_tenant_id)`：RPC。把模板複製成公司設定（6 部門、11 製程全掛 Production、JG1–JG10 草稿職級）。每家公司只能套用一次，已有部門會報錯 `template already applied`。製程歸屬部門是預設，使用者可改。
+- `departments`：code、name、parent_id（上級部門）、sort_order、is_active
+- `processes`：code、name、department_id、process_type、sequence_no、is_active
+- `job_titles`：code、name、job_family、aliases（text[]）、is_active
+- `job_grades`（有版本）：code、name、level_order、description、version、status、effective_from/to、change_reason。生效日要在草稿階段設定；核准後內容不可改，改要新增版本（previous_version_id）。狀態：draft→pending→approved→active→archived；只能新增或刪除 draft。
+- `job_positions`：code、name、department_id、process_id、job_title_id（必填）、job_grade_id、headcount、reports_to_position_id、is_active
+- `employees`：employee_no、full_name、hire_date、status（active/inactive）、user_id（選填）。只存最少個資。
+- `employee_assignments`：employee_id、position_id、is_primary、effective_from、effective_to、change_reason。同一員工的主要任職期間不可重疊（資料庫擋）。
+- `process_assignments`：process_id、employee_id、role（in_charge/deputy）、effective_from/to
+- 跨公司引用會被資料庫擋下（複合外鍵）。刪除被引用的資料會失敗，畫面請改用停用（is_active）。
+- 錯誤訊息為英文，畫面需轉成中文。
+
+## 階段 C 介面（已在 main）
+**核准流程（所有版本化設定共用）：** 版本化的表有 `policy_variables`、`job_grades`、`kpi_definitions`。
+- `transition_config(p_table, p_id, p_action, p_comment)`：action 為 `submit`、`approve`、`reject`、`activate`、`archive`。**狀態不能直接 update，只能呼叫這個函式**（直接改會報 `status changes must go through transition_config`）。會自動寫入 `approval_records`。
+  - submit：draft→pending，owner/admin/hr；**送審前必須已有 effective_from**。
+  - approve／reject／activate／archive：owner/admin/approver。
+  - activate 會自動把同代碼的舊 active 版本封存，並把其 effective_to 設為新版生效日前一天。
+  - 若制度變數 `approval_require_different_user` 生效為 true，建立者不能核准自己建立的版本。
+- `create_policy_variable_version(p_id, p_value, p_effective_from, p_reason)`、`create_job_grade_version(p_id, p_name, p_description, p_effective_from, p_reason)`、`create_kpi_definition_version(p_id, p_name, p_formula_text, p_effective_from, p_reason)`：從現有版本複製出新的草稿版本。同代碼已有 draft 或 pending 時會拒絕。
+- `get_policy_value(p_tenant, p_key, p_on)`：回傳某日期生效的制度變數值（jsonb），沒有生效值回傳 null。可查歷史日期。
+
+**制度變數：** `policy_variables`（key、value_type、value、description、version、status、effective_from/to、change_reason）。`seed_default_policy_variables(p_tenant_id)` 補齊 14 個範例變數（草稿，標註「範例值，需經管理層核准」）；`apply_industry_template` 會自動呼叫。
+
+**能力：** `competencies`（category: knowledge/skill/behavior）、`competency_levels`（level、說明、評核方法）、`position_competencies`（職位要求等級）、`employee_competencies`（員工評核歷史，取最新一筆）。
+
+**職責與 RACI：** `responsibilities`、`position_responsibilities`（raci: R/A/C/I）。**每項職責只能有一個 Accountable**（資料庫擋，違反會報唯一索引錯誤）。
+
+**KPI：** `kpi_definitions`（有版本：code、name、formula_text、unit、data_source、frequency、higher_is_better）、`position_kpis`（職位的 KPI 權重 0–100、目標值、生效期間）。
+
+**制度檢查：** `governance_check(p_tenant, p_on)` 回傳 severity（error/warning/info）、rule_code、message（中文）、entity_table、entity_id。14 條規則（含新增的 INCHARGE_GRADE_LOW）：POSITION_NO_GRADE、POSITION_GRADE_NOT_ACTIVE、GRADE_MISMATCH、REPORTING_CYCLE、RESP_NO_ACCOUNTABLE、RESP_NO_RESPONSIBLE、KPI_WEIGHT_SUM、PROCESS_NO_INCHARGE、OVER_HEADCOUNT、EMPLOYEE_NO_ASSIGNMENT、COMPETENCY_GAP、DEPARTMENT_NO_POSITION、POLICY_WEIGHT_SUM、INCHARGE_GRADE_LOW（製程負責人的職級低於制度變數 `in_charge_min_grade`，預設範例值 JG6；變數核准啟用後才檢查）。回傳欄位有 `message`（中文）與 `message_en`（英文）。這是規則式檢查，不是 AI 模型。
+
+## 階段 A 之後新增的表與函式（2026-12-24，帳號 A；皆有 tenant_id、RLS、稽核；讀＝成員，寫＝owner/admin/hr）
+- migration（版本號 = 資料庫版本號）：`20261224153733_i18n_more_english_columns`、`20261224160123_department_sort_order_shift`、`20261224165622_equipment_and_work_cells`、`20261224170629_shifts_roster_power_policy`、`20261224171536_forms_and_records`、`20261224172556_position_duty_text_and_checklist`。
+- `equipment`（機械）、`work_cells`（作業單元）：機械有代碼、製程、部門、規格、廠牌、財產編號、電壓、功率 kW、面積、操作空間、廠房樓層、狀態、操作員／幫手／一人可兼管台數；財產編號在公司內唯一。
+- `shift_patterns`（班制，每部門同時只能一個使用中）、`shift_slots`（班別：時段、每班需求人數）、`roster_entries`（每人每天一格；slot 空 = 休）。RPC `create_shift_pattern(p_tenant, p_department, 2|3)`。
+- 電費制度變數：`electricity_rate`、`power_load_factor`、`power_working_days`（走一般版本核准流程；`policy_variable_defaults()` 已含）。
+- `forms`（版本化，`transition_config` 支援 `forms`）、`form_items`（只有草稿版本可改，觸發器強制）、`form_records`（只能經 `submit_form_record` 新增；沒有 update／delete；更正用 `corrects_record_id`）、`responsibility_forms`（職責 ↔ 表格編號，永遠用該編號目前使用中的版本）。RPC：`create_form_version`、`submit_form_record`。
+- `job_positions` 新增 `duty_text`、`duty_text_en`、`daily_checklist`（jsonb，每項 `{p: am|pm, t}`，資料庫檢查格式）。
+- `departments.sort_order` 有觸發器：填入已存在的數字時，原本的數字自動 +1 往後排。

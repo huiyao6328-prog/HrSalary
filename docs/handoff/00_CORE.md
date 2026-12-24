@@ -17,8 +17,15 @@ Supabase 專案：HrSalary，ID `lhqddmtnkrfsuskcethg`，區域 ap-southeast-1�
 來源規劃文件：repo 根目錄的 V2 規劃 docx。
 
 ## MVP 範圍
-階段 A 平台基礎 → B 組織職務 → C 制度變數 → D 薪資引擎。設備、OEE、能源不在 MVP。
+階段 A 平台基礎 → B 組織職務 → C 制度變數 → D 薪資引擎。（原本設備、OEE、能源不在 MVP；2026-12-24 起使用者指示納入機械設備、班表、電費、表格，見 DECISIONS。OEE 仍未做。）
 
 ## 兩個帳號協作規則
 - 每個帳號一條分支，命名 `claude/acct-a-*`、`claude/acct-b-*`。
 - 開工先 pull；STATUS 分區書寫；DECISIONS 只追加並署名。
+
+## 文件分工（同一件事只放一處）
+- 資料庫介面、migration 清單 → `docs/DATABASE.md`
+- 系統架構 → `docs/architecture.md`
+- 目前進度、待辦、已知問題 → `docs/handoff/01_STATUS.md`（一頁為限）
+- 決策與原因 → `docs/handoff/02_DECISIONS.md`（只追加）
+- 重要歷史 → `docs/CHANGELOG.md`
