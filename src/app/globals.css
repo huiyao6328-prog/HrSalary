@@ -89,3 +89,4 @@ button.th-sort:focus-visible { outline: 2px solid #0969da; outline-offset: 2px; 
 table.frozen { table-layout: fixed; }
 table.frozen td, table.frozen th { overflow-wrap: anywhere; }
 table.frozen td.row-actions { overflow-wrap: normal; }
+.editing-row > td { padding: 0; background: #f6f8fa; } .editing-row .card { margin: 8px; }

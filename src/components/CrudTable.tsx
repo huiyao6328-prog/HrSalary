@@ -297,6 +297,39 @@ export default function CrudTable({
 
   const colCount = listFields.length + 1 + (activeField ? 1 : 0);
 
+  const formCard = form ? (
+    <div className="card form">
+      <h3>{editingId ? t("編輯", "Edit") : addText}</h3>
+      <div className="grid">
+        {formFields.map((fd) => (
+          <label key={fd.key}>
+            <span>
+              {fd.label}
+              {fd.required && <em className="req">*</em>}
+            </span>
+            {renderInput(fd)}
+            {fd.hint && <small className="muted">{fd.hint}</small>}
+          </label>
+        ))}
+      </div>
+      <div className="actions">
+        <button className="primary" onClick={save} disabled={busy}>
+          {busy ? t("儲存中…", "Saving…") : t("儲存", "Save")}
+        </button>
+        <button
+          onClick={() => {
+            setForm(null);
+            setEditingId(null);
+            setMsg("");
+          }}
+          disabled={busy}
+        >
+          {t("取消", "Cancel")}
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div>
       <div className="toolbar">
@@ -322,38 +355,7 @@ export default function CrudTable({
         )}
       </div>
 
-      {form && (
-        <div className="card form">
-          <h3>{editingId ? t("編輯", "Edit") : addText}</h3>
-          <div className="grid">
-            {formFields.map((fd) => (
-              <label key={fd.key}>
-                <span>
-                  {fd.label}
-                  {fd.required && <em className="req">*</em>}
-                </span>
-                {renderInput(fd)}
-                {fd.hint && <small className="muted">{fd.hint}</small>}
-              </label>
-            ))}
-          </div>
-          <div className="actions">
-            <button className="primary" onClick={save} disabled={busy}>
-              {busy ? t("儲存中…", "Saving…") : t("儲存", "Save")}
-            </button>
-            <button
-              onClick={() => {
-                setForm(null);
-                setEditingId(null);
-                setMsg("");
-              }}
-              disabled={busy}
-            >
-              {t("取消", "Cancel")}
-            </button>
-          </div>
-        </div>
-      )}
+      {form && !editingId && formCard}
 
       {msg && <p className="error">{msg}</p>}
 
@@ -381,7 +383,12 @@ export default function CrudTable({
               </td>
             </tr>
           )}
-          {visible.map((row) => (
+          {visible.map((row) =>
+            form && editingId === row.id ? (
+              <tr key={row.id} className="editing-row">
+                <td colSpan={colCount}>{formCard}</td>
+              </tr>
+            ) : (
             <Fragment key={row.id}>
               <tr className={isActive(row) ? "" : "inactive"}>
                 {listFields.map((fd) => (
@@ -420,7 +427,8 @@ export default function CrudTable({
                 </tr>
               )}
             </Fragment>
-          ))}
+            )
+          )}
         </tbody>
       </GridTable>
     </div>
