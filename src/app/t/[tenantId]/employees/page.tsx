@@ -5,6 +5,7 @@ import { useState } from "react";
 import CrudTable from "@/components/CrudTable";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
+import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 import { useI18n } from "@/lib/i18n";
 import { useTenant } from "@/lib/tenant";
 import { Row, addDays, codeName, today, useRows } from "@/lib/useRows";
@@ -140,6 +141,16 @@ function AssignmentPanel({
     ) : (
       <span className="badge">{t("已結束", "Ended")}</span>
     );
+
+  const grid = useGrid();
+  const sortedAssignments = grid.sortRows(assignments, {
+    position: (a) => posLabel(a.position_id),
+    type: (a) => (a.is_primary ? 0 : 1),
+    from: (a) => a.effective_from,
+    to: (a) => a.effective_to,
+    reason: (a) => a.change_reason,
+    state: (a) => (a.effective_from > on ? 0 : isCurrent(a, on) ? 1 : 2),
+  });
 
   async function endAssignment(a: Row) {
     const date = window.prompt(
@@ -277,16 +288,16 @@ function AssignmentPanel({
 
       {msg && <p className="error">{msg}</p>}
 
-      <table>
+      <GridTable grid={grid}>
         <thead>
           <tr>
-            <th>{t("職位", "Position")}</th>
-            <th>{t("類型", "Type")}</th>
-            <th>{t("生效日", "Effective from")}</th>
-            <th>{t("結束日", "Effective to")}</th>
-            <th>{t("異動原因", "Reason")}</th>
-            <th>{t("狀態", "Status")}</th>
-            <th></th>
+            <GridTh grid={grid} id="position">{t("職位", "Position")}</GridTh>
+            <GridTh grid={grid} id="type">{t("類型", "Type")}</GridTh>
+            <GridTh grid={grid} id="from">{t("生效日", "Effective from")}</GridTh>
+            <GridTh grid={grid} id="to">{t("結束日", "Effective to")}</GridTh>
+            <GridTh grid={grid} id="reason">{t("異動原因", "Reason")}</GridTh>
+            <GridTh grid={grid} id="state">{t("狀態", "Status")}</GridTh>
+            <GridTh grid={grid} id="__actions" sortable={false} resizable={false} />
           </tr>
         </thead>
         <tbody>
@@ -297,7 +308,7 @@ function AssignmentPanel({
               </td>
             </tr>
           )}
-          {assignments.map((a) => (
+          {sortedAssignments.map((a) => (
             <tr key={a.id}>
               <td>{posLabel(a.position_id)}</td>
               <td>{a.is_primary ? t("主要", "Primary") : t("兼任", "Secondary")}</td>
@@ -315,7 +326,7 @@ function AssignmentPanel({
             </tr>
           ))}
         </tbody>
-      </table>
+      </GridTable>
     </div>
   );
 }

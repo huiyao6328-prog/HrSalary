@@ -28,11 +28,12 @@ export default function JobTitlesPage() {
         fields={[
           { key: "code", label: t("代碼", "Code"), required: true, placeholder: t("例如 OP_DIE", "e.g. OP_DIE") },
           { key: "name", label: t("名稱", "Name"), required: true, bilingual: true, placeholder: t("例如 模切機操作員", "e.g. Die-cutting operator") },
-          { key: "job_family", label: t("職系", "Job family"), placeholder: t("例如 生產、品保、管理", "e.g. Production, QA, Management") },
+          { key: "job_family", label: t("職系", "Job family"), bilingual: true, placeholder: t("例如 生產、品保、管理", "e.g. Production, QA, Management") },
           {
             key: "aliases",
             label: t("別名", "Aliases"),
             type: "tags",
+            bilingual: true,
             placeholder: t("用頓號或逗號分隔", "Separate with commas"),
             hint: t("其他常見叫法，例如 啤機手、模切師傅", "Other common names for this job"),
           },

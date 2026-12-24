@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
+import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 import { useI18n } from "@/lib/i18n";
 import { MemberRole, ROLE_LABELS, useTenant } from "@/lib/tenant";
 
@@ -44,6 +45,14 @@ export default function MembersPage() {
     load();
   }, [load]);
 
+  const grid = useGrid();
+  const sortedMembers = members
+    ? grid.sortRows(members, {
+        email: (m) => m.email,
+        role: (m) => ROLES.indexOf(m.role),
+        joined: (m) => m.created_at,
+      })
+    : members;
   const ownerCount = members?.filter((m) => m.role === "owner").length ?? 0;
   /** 我能不能管理這位成員（與資料庫規則一致：admin 不能動 owner/admin，也不能改自己） */
   const canManage = (m: Member) => tenant.canManageMembers && (isOwner || !HIGH.includes(m.role)) && !(m.user_id === tenant.userId && !isOwner);
@@ -182,13 +191,13 @@ export default function MembersPage() {
       {msg && <p className="error">{msg}</p>}
       {notice && <p className="notice">{notice}</p>}
 
-      <table>
+      <GridTable grid={grid}>
         <thead>
           <tr>
-            <th>Email</th>
-            <th>{t("角色", "Role")}</th>
-            <th>{t("加入日期", "Joined")}</th>
-            <th></th>
+            <GridTh grid={grid} id="email">Email</GridTh>
+            <GridTh grid={grid} id="role">{t("角色", "Role")}</GridTh>
+            <GridTh grid={grid} id="joined">{t("加入日期", "Joined")}</GridTh>
+            <GridTh grid={grid} id="__actions" sortable={false} resizable={false} />
           </tr>
         </thead>
         <tbody>
@@ -199,7 +208,7 @@ export default function MembersPage() {
               </td>
             </tr>
           )}
-          {members?.map((m) => {
+          {sortedMembers?.map((m) => {
             const self = m.user_id === tenant.userId;
             const manage = canManage(m);
             const lastOwner = isLastOwner(m);
@@ -246,7 +255,7 @@ export default function MembersPage() {
             );
           })}
         </tbody>
-      </table>
+      </GridTable>
 
       <h3>{t("角色說明", "Roles")}</h3>
       <table>

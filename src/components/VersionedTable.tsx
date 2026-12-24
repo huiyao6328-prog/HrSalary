@@ -8,6 +8,7 @@ import { statusInfo, versionLabel } from "@/lib/status";
 import { useTenant } from "@/lib/tenant";
 import { Row, addDays } from "@/lib/useRows";
 import { useEnglishColumns } from "@/components/CrudTable";
+import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 
 /**
  * 版本化設定（職級、KPI 定義、制度變數）的共用畫面：
@@ -39,7 +40,10 @@ export type VField = {
   input?: (value: string, set: (v: string) => void, form: Record<string, string>) => ReactNode;
 };
 
-export type VColumn = { label: string; render: (row: Row) => ReactNode };
+/** sort：排序用的值；沒給的話，render 回傳文字或數字時用它，否則該欄不能排序 */
+export type VColumn = { label: string; render: (row: Row) => ReactNode; sort?: (row: Row) => unknown };
+
+const STATUS_ORDER: Record<string, number> = { draft: 0, pending: 1, approved: 2, active: 3, archived: 4 };
 
 type Props = {
   table: VTable;
@@ -68,7 +72,29 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
   const [msg, setMsg] = useState("");
   const enCols = useEnglishColumns(table, fields.filter((f) => f.bilingual).map((f) => f.key));
 
-  const visible = rows.filter((r) => showArchived || r.status !== "archived");
+  const grid = useGrid();
+  const getters: Record<string, (r: Row) => unknown> = {
+    __key: (r) => r[keyField],
+    __version: (r) => r.version,
+    __status: (r) => STATUS_ORDER[r.status] ?? 9,
+    __from: (r) => r.effective_from,
+    __to: (r) => r.effective_to,
+    __reason: (r) => r.change_reason,
+  };
+  const sortableCols = new Set<string>();
+  columns.forEach((c, i) => {
+    const probe = (r: Row) => {
+      if (c.sort) return c.sort(r);
+      const n = c.render(r);
+      return typeof n === "string" || typeof n === "number" ? n : undefined;
+    };
+    getters[`c${i}`] = probe;
+    if (c.sort || rows.length === 0 || ["string", "number"].includes(typeof c.render(rows[0]))) sortableCols.add(`c${i}`);
+  });
+  const visible = grid.sortRows(
+    rows.filter((r) => showArchived || r.status !== "archived"),
+    getters
+  );
   const archivedCount = rows.filter((r) => r.status === "archived").length;
   const sameKey = (r: Row) => rows.filter((x) => x[keyField] === r[keyField]);
   const hasOpenVersion = (r: Row) =>
@@ -282,19 +308,21 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
 
       {msg && <p className="error">{msg}</p>}
 
-      <table>
+      <GridTable grid={grid}>
         <thead>
           <tr>
-            <th>{keyField === "key" ? t("變數", "Key") : t("代碼", "Code")}</th>
-            {columns.map((c) => (
-              <th key={c.label}>{c.label}</th>
+            <GridTh grid={grid} id="__key">{keyField === "key" ? t("變數", "Key") : t("代碼", "Code")}</GridTh>
+            {columns.map((c, i) => (
+              <GridTh key={c.label} grid={grid} id={`c${i}`} sortable={sortableCols.has(`c${i}`)}>
+                {c.label}
+              </GridTh>
             ))}
-            <th>{t("版本", "Version")}</th>
-            <th>{t("狀態", "Status")}</th>
-            <th>{t("生效日", "Effective from")}</th>
-            <th>{t("結束日", "Effective to")}</th>
-            <th>{t("變更原因", "Reason")}</th>
-            <th></th>
+            <GridTh grid={grid} id="__version">{t("版本", "Version")}</GridTh>
+            <GridTh grid={grid} id="__status">{t("狀態", "Status")}</GridTh>
+            <GridTh grid={grid} id="__from">{t("生效日", "Effective from")}</GridTh>
+            <GridTh grid={grid} id="__to">{t("結束日", "Effective to")}</GridTh>
+            <GridTh grid={grid} id="__reason">{t("變更原因", "Reason")}</GridTh>
+            <GridTh grid={grid} id="__actions" sortable={false} resizable={false} />
           </tr>
         </thead>
         <tbody>
@@ -382,7 +410,7 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
             );
           })}
         </tbody>
-      </table>
+      </GridTable>
     </div>
   );
 }

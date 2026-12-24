@@ -73,3 +73,18 @@ ul.plain li { padding: 8px 0; border-bottom: 1px solid #eaeef2; }
 .dash h3 { margin-top: 0; display: flex; justify-content: space-between; align-items: baseline; }
 .dash ul { margin: 0; padding-left: 18px; }
 .dash li { margin: 4px 0; }
+
+/* 列表：欄位排序與拖曳欄寬（src/components/DataGrid.tsx） */
+.grid-scroll { overflow-x: auto; }
+th.grid-th { position: relative; }
+button.th-sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; white-space: nowrap; }
+button.th-sort:hover { color: #0969da; }
+button.th-sort:focus-visible { outline: 2px solid #0969da; outline-offset: 2px; border-radius: 3px; }
+.sort-ind { font-size: 10px; color: #8c959f; }
+.sort-ind.on { color: #0969da; }
+.col-resizer { position: absolute; top: 0; right: 0; width: 8px; height: 100%; cursor: col-resize; user-select: none; touch-action: none; }
+.col-resizer::after { content: ""; position: absolute; top: 25%; bottom: 25%; right: 3px; width: 1px; background: #d0d7de; }
+.col-resizer:hover::after { background: #0969da; width: 2px; }
+table.frozen { table-layout: fixed; }
+table.frozen td, table.frozen th { overflow-wrap: anywhere; }
+table.frozen td.row-actions { overflow-wrap: normal; }
