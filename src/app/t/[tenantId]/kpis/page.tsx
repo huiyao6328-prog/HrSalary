@@ -71,10 +71,11 @@ export default function KpisPage() {
           columns={[
             {
               label: t("名稱", "Name"),
+              sort: (r) => nameOf(r),
               render: (r) => (
                 <>
                   {nameOf(r)}
-                  {r.formula_text && <div className="muted">{r.formula_text}</div>}
+                  {r.formula_text && <div className="muted">{nameOf(r, "formula_text")}</div>}
                 </>
               ),
             },
@@ -85,7 +86,7 @@ export default function KpisPage() {
           fields={[
             { key: "code", label: t("代碼", "Code"), required: true, createOnly: true, placeholder: t("例如 OEE", "e.g. OEE") },
             { key: "name", label: t("名稱", "Name"), required: true, bilingual: true, inVersionForm: true, placeholder: t("例如 設備綜合效率", "e.g. Overall equipment effectiveness") },
-            { key: "formula_text", label: t("計算方式", "Formula"), type: "textarea", inVersionForm: true, placeholder: t("例如 稼動率 × 效能 × 良率", "e.g. Availability × Performance × Quality") },
+            { key: "formula_text", label: t("計算方式", "Formula"), type: "textarea", inVersionForm: true, bilingual: true, placeholder: t("例如 稼動率 × 效能 × 良率", "e.g. Availability × Performance × Quality") },
             { key: "unit", label: t("單位", "Unit"), placeholder: t("例如 %、件、分鐘", "e.g. %, pcs, min") },
             { key: "frequency", label: t("頻率", "Frequency"), type: "select", options: FREQ },
             {
@@ -97,7 +98,7 @@ export default function KpisPage() {
               fromRow: (r) => (r.higher_is_better === false ? "false" : "true"),
               toDb: (v) => v !== "false",
             },
-            { key: "data_source", label: t("資料來源", "Data source"), placeholder: t("例如 MES 生產報表", "e.g. MES production report") },
+            { key: "data_source", label: t("資料來源", "Data source"), bilingual: true, placeholder: t("例如 MES 生產報表", "e.g. MES production report") },
             { key: "effective_from", label: t("生效日", "Effective from"), type: "date", hint: t("送審前必填", "Required before submitting") },
             { key: "change_reason", label: t("變更原因", "Reason for change") },
             { key: "description", label: t("說明", "Description"), type: "textarea", bilingual: true },

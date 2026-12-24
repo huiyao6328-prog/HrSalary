@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 import { supabase } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
 import { versionLabel } from "@/lib/status";
@@ -46,7 +47,24 @@ export default function ApprovalsPage() {
     );
   };
 
-  const visible = rows.filter((r) => !filter || r.entity_table === filter);
+  const grid = useGrid();
+  const entityText = (r: Row) => {
+    const tb = TABLES[r.entity_table];
+    const e = tb?.rows.find((x) => x.id === r.entity_id);
+    return e ? `${e[tb.key]} ${e.name ? nameOf(e) : nameOf(e, "description")}` : "";
+  };
+  const visible = grid.sortRows(
+    rows.filter((r) => !filter || r.entity_table === filter),
+    {
+      time: (r) => r.created_at,
+      type: (r) => TABLES[r.entity_table]?.label ?? r.entity_table,
+      item: entityText,
+      version: (r) => r.version,
+      action: (r) => t((ACTIONS[r.action] ?? [r.action, r.action])[0], (ACTIONS[r.action] ?? [r.action, r.action])[1]),
+      comment: (r) => r.comment,
+      by: (r) => (r.actor === me ? t("你", "You") : String(r.actor)),
+    }
+  );
 
   return (
     <>
@@ -68,16 +86,16 @@ export default function ApprovalsPage() {
           ))}
         </select>
       </div>
-      <table>
+      <GridTable grid={grid}>
         <thead>
           <tr>
-            <th>{t("時間", "Time")}</th>
-            <th>{t("類別", "Type")}</th>
-            <th>{t("項目", "Item")}</th>
-            <th>{t("版本", "Version")}</th>
-            <th>{t("動作", "Action")}</th>
-            <th>{t("意見", "Comment")}</th>
-            <th>{t("操作者", "By")}</th>
+            <GridTh grid={grid} id="time">{t("時間", "Time")}</GridTh>
+            <GridTh grid={grid} id="type">{t("類別", "Type")}</GridTh>
+            <GridTh grid={grid} id="item">{t("項目", "Item")}</GridTh>
+            <GridTh grid={grid} id="version">{t("版本", "Version")}</GridTh>
+            <GridTh grid={grid} id="action">{t("動作", "Action")}</GridTh>
+            <GridTh grid={grid} id="comment">{t("意見", "Comment")}</GridTh>
+            <GridTh grid={grid} id="by">{t("操作者", "By")}</GridTh>
           </tr>
         </thead>
         <tbody>
@@ -105,7 +123,7 @@ export default function ApprovalsPage() {
             );
           })}
         </tbody>
-      </table>
+      </GridTable>
     </>
   );
 }

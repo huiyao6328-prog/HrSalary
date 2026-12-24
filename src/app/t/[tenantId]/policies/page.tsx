@@ -40,6 +40,7 @@ export default function PoliciesPage() {
           { label: t("說明", "Description"), render: (r) => nameOf(r, "description") || "—" },
           {
             label: t("值", "Value"),
+            sort: (r) => formatPolicyValue(r),
             render: (r) => <b>{formatPolicyValue(r)}</b>,
           },
         ]}

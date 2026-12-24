@@ -1,11 +1,14 @@
 # 目前狀態（只保留最新進度；完成的事直接刪掉）
 
-最後更新：2026-12-18（帳號 A：資料雙語與帳號 B 請求的資料庫處理）
+最後更新：2026-12-24（帳號 A：列表排序／拖曳欄寬、英文欄位補齊）
 
 ## 進行中
 - 階段 A、B、C 已合併進 `main`。
 - 資料雙語、帳號 B 的資料庫請求、In-Charge 最低職級規則已完成並合併進 `main`。細節見 `docs/handoff/04_A_TO_B_20261218.md`。
 - 帳號 A：階段 C（制度變數與核准流程、能力、職責與 RACI、KPI、制度檢查）資料庫已完成並套用到 Supabase，已合併進 `main`（使用者指示直接合併；「待使用者確認」清單仍待使用者看過）。
+
+- 帳號 A（使用者要求，分支 `claude/acct-a-grid-i18n`，尚未合併，等使用者同意）：所有列表加「點欄名排序（升→降→取消）＋拖曳欄寬（雙擊欄線還原）」，共用元件 `src/components/DataGrid.tsx`，已接到 CrudTable、VersionedTable、員工任職、核准紀錄、成員、能力落差表。另補英文欄位（migration `20261224153733_i18n_more_english_columns`，已套用）：job_titles.job_family_en/aliases_en、responsibilities.category_en、competency_levels.assessment_method_en、kpi_definitions.formula_text_en/data_source_en；畫面對應欄位已加英文輸入格。給帳號 B：這是帳號 A 應使用者要求動到前端，合併前請看一下。
+- 英文版仍會出現中文的原因：使用者自己輸入的資料沒填英文（員工姓名、變更原因、核准意見、沒有 `_en` 的名稱）；介面文字已掃描，皆有英文。
 
 ## 下一步
 1. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。

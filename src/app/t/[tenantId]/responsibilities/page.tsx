@@ -46,7 +46,7 @@ export default function ResponsibilitiesPage() {
           fields={[
             { key: "code", label: t("代碼", "Code"), required: true, placeholder: t("例如 QC_FIRST_PIECE", "e.g. QC_FIRST_PIECE") },
             { key: "name", label: t("名稱", "Name"), required: true, bilingual: true, placeholder: t("例如 首件檢驗", "e.g. First-piece inspection") },
-            { key: "category", label: t("分類", "Category"), placeholder: t("例如 品質、安全、生產", "e.g. Quality, Safety, Production") },
+            { key: "category", label: t("分類", "Category"), bilingual: true, placeholder: t("例如 品質、安全、生產", "e.g. Quality, Safety, Production") },
             { key: "description", label: t("說明", "Description"), type: "textarea", bilingual: true, hideInList: true },
             {
               key: "accountable",

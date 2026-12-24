@@ -35,6 +35,7 @@ export default function JobGradesPage() {
         columns={[
           {
             label: t("名稱", "Name"),
+            sort: (r) => nameOf(r),
             render: (r) => (
               <>
                 {nameOf(r)}

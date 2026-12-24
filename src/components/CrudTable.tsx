@@ -4,8 +4,9 @@ import { Fragment, ReactNode, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { useTenant } from "@/lib/tenant";
-import { localName, tr, useI18n } from "@/lib/i18n";
+import { getLang, localName, tr, useI18n } from "@/lib/i18n";
 import type { Option, Row } from "@/lib/useRows";
+import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 
 export type FieldDef = {
   key: string;
@@ -19,6 +20,8 @@ export type FieldDef = {
   hint?: string;
   hideInList?: boolean;
   hideInForm?: boolean;
+  /** 排序用的值；沒給就用欄位原始值（選單欄位用選項文字） */
+  sortValue?: (row: Row) => unknown;
   /** 只在新增時可填，編輯時鎖住 */
   createOnly?: boolean;
   /** 資料雙語：資料表有 `${key}_en` 欄位時，表單自動多一格英文 */
@@ -76,6 +79,13 @@ function toDbValue(field: FieldDef, value: string): unknown {
   return v;
 }
 
+/** 標籤欄位：英文模式優先用 `${key}_en`，沒有就退回中文 */
+function tagsOf(row: Row, key: string): string[] {
+  const en = row[`${key}_en`] as string[] | null | undefined;
+  if (getLang() === "en" && Array.isArray(en) && en.length) return en;
+  return (row[key] as string[] | null) ?? [];
+}
+
 export function optionLabel(options: Option[] | undefined, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   const o = options?.find((x) => x.value === value);
@@ -129,7 +139,24 @@ export default function CrudTable({
   };
   const addText = addLabel ?? t("新增", "Add");
   const isActive = (r: Row) => !activeField || r[activeField.key] === activeField.on;
-  const visible = rows.filter((r) => showInactive || isActive(r));
+  const grid = useGrid();
+  const sortGetters: Record<string, (r: Row) => unknown> = {};
+  for (const fd of listFields) {
+    sortGetters[fd.key] =
+      fd.sortValue ??
+      ((r: Row) => {
+        const v = r[fd.key];
+        if (fd.type === "select") return optionLabel(fd.options, v);
+        if (fd.type === "tags") return tagsOf(r, fd.key).join(" ");
+        if (`${fd.key}_en` in r) return localName(r, fd.key);
+        return v;
+      });
+  }
+  sortGetters.__status = (r: Row) => (isActive(r) ? 1 : 0);
+  const visible = grid.sortRows(
+    rows.filter((r) => showInactive || isActive(r)),
+    sortGetters
+  );
   const inactiveCount = rows.length - rows.filter(isActive).length;
 
   function openCreate() {
@@ -255,7 +282,7 @@ export default function CrudTable({
     if (fd.format) return fd.format(row);
     const v = row[fd.key];
     if (fd.type === "select") return optionLabel(fd.options, v);
-    if (fd.type === "tags") return (v as string[] | null)?.join(t("、", ", ")) || "—";
+    if (fd.type === "tags") return tagsOf(row, fd.key).join(t("、", ", ")) || "—";
     if (v === null || v === undefined || v === "") return "—";
     if (`${fd.key}_en` in row) return localName(row, fd.key) || "—";
     return String(v);
@@ -314,14 +341,20 @@ export default function CrudTable({
 
       {msg && <p className="error">{msg}</p>}
 
-      <table>
+      <GridTable grid={grid}>
         <thead>
           <tr>
             {listFields.map((fd) => (
-              <th key={fd.key}>{fd.label}</th>
+              <GridTh key={fd.key} grid={grid} id={fd.key}>
+                {fd.label}
+              </GridTh>
             ))}
-            {activeField && <th>{t("狀態", "Status")}</th>}
-            <th></th>
+            {activeField && (
+              <GridTh grid={grid} id="__status">
+                {t("狀態", "Status")}
+              </GridTh>
+            )}
+            <GridTh grid={grid} id="__actions" sortable={false} resizable={false} />
           </tr>
         </thead>
         <tbody>
@@ -373,7 +406,7 @@ export default function CrudTable({
             </Fragment>
           ))}
         </tbody>
-      </table>
+      </GridTable>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 import CrudTable from "@/components/CrudTable";
 import { currentPrimary } from "@/lib/assign";
 import { gapState } from "@/lib/competency";
@@ -115,7 +116,7 @@ export default function CompetenciesPage() {
                   { key: "level", label: t("等級", "Level"), type: "number", required: true },
                   { key: "name", label: t("名稱", "Name"), bilingual: true, placeholder: t("例如 可獨立作業", "e.g. Works independently") },
                   { key: "description", label: t("標準說明", "Standard"), type: "textarea", bilingual: true },
-                  { key: "assessment_method", label: t("評定方式", "Assessment method"), placeholder: t("例如 實作考核", "e.g. Practical test") },
+                  { key: "assessment_method", label: t("評定方式", "Assessment method"), bilingual: true, placeholder: t("例如 實作考核", "e.g. Practical test") },
                 ]}
               />
             </div>
@@ -214,7 +215,16 @@ function GapTable({
         return { e, a, q, latest, state };
       });
   });
-  const shown = onlyGaps ? lines.filter((l) => l.state !== "ok") : lines;
+  const grid = useGrid();
+  const stateOrder: Record<string, number> = { short: 0, none: 1, expired: 2, ok: 3 };
+  const shown = grid.sortRows(onlyGaps ? lines.filter((l) => l.state !== "ok") : lines, {
+    emp: (l) => `${l.e.employee_no} ${l.e.full_name}`,
+    pos: (l) => name(positions, l.a.position_id),
+    comp: (l) => name(comps, l.q.competency_id),
+    req: (l) => l.q.required_level,
+    cur: (l) => l.latest?.level,
+    state: (l) => stateOrder[l.state] ?? 9,
+  });
   const badge = (s: string) =>
     s === "ok" ? (
       <span className="badge ok">{t("達標", "Meets")}</span>
@@ -237,15 +247,15 @@ function GapTable({
           {t("基準日", "As of")} <input type="date" value={on} onChange={(e) => e.target.value && setOn(e.target.value)} />
         </label>
       </div>
-      <table>
+      <GridTable grid={grid}>
         <thead>
           <tr>
-            <th>{t("員工", "Employee")}</th>
-            <th>{t("目前主要職位", "Current position")}</th>
-            <th>{t("能力", "Competency")}</th>
-            <th>{t("需求", "Required")}</th>
-            <th>{t("目前", "Current")}</th>
-            <th>{t("結果", "Result")}</th>
+            <GridTh grid={grid} id="emp">{t("員工", "Employee")}</GridTh>
+            <GridTh grid={grid} id="pos">{t("目前主要職位", "Current position")}</GridTh>
+            <GridTh grid={grid} id="comp">{t("能力", "Competency")}</GridTh>
+            <GridTh grid={grid} id="req">{t("需求", "Required")}</GridTh>
+            <GridTh grid={grid} id="cur">{t("目前", "Current")}</GridTh>
+            <GridTh grid={grid} id="state">{t("結果", "Result")}</GridTh>
           </tr>
         </thead>
         <tbody>
@@ -271,7 +281,7 @@ function GapTable({
             </tr>
           ))}
         </tbody>
-      </table>
+      </GridTable>
     </div>
   );
 }
