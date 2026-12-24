@@ -12,6 +12,8 @@
 
 - 帳號 A（使用者要求，分支 `claude/acct-a-equipment`）：第一批「機械設備」進行中。已完成：資料表 `equipment`、`work_cells`（已套用，版本 20261224165622）、`/equipment` 與 `/work-cells` 兩頁、機械建議人力計算（`src/lib/equipment.ts`）；`ct company` 已填入 20 台範例機械與 1 個作業單元（全部虛構）。新組織圖已做：`/headcount` 部門人數圖（部門／職稱／編制與現有／機械，垂直水平可切換，基準日可選）。給帳號 B：這些畫面是帳號 A 應使用者要求做的。
 
+- 帳號 A（分支 `claude/acct-a-shifts-power`）：第二批「班制與班表、電費與面積」已完成：`/shifts`、`/power` 兩頁；migration `20261224170629` 已套用。`ct company` 的 PPC 部門已建三班制範例（早 6／中 5／晚 3 人，虛構）。`ct company` 的電費參數（electricity_rate 等）還沒生效，要先到制度變數頁補齊範例、核准、啟用。第三批（表格填寫與職責樹）尚未開始。
+
 ## 下一步
 1. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
 2. 薪資引擎：等使用者提供公式。
