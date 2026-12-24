@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
-import CrudTable from "@/components/CrudTable";
+import CrudTable, { optionLabel } from "@/components/CrudTable";
 import { currentPrimary } from "@/lib/assign";
 import { gapState } from "@/lib/competency";
 import { useI18n } from "@/lib/i18n";
@@ -131,6 +131,8 @@ export default function CompetenciesPage() {
           reload={posReq.reload}
           activeField={null}
           addLabel={t("新增職位需求", "Add requirement")}
+          searchText={(r) => optionLabel(posOptions, r.position_id)}
+          searchPlaceholder={t("搜尋職位", "Search position")}
           allowDelete={() => t("確定刪除這項職位需求？", "Delete this requirement?")}
           validate={(p, id) => levelCheck(p, "required_level", posReq.rows.find((r) => r.id === id))}
           emptyText={t("尚未設定任何職位的能力需求。", "No position requirements yet.")}
@@ -149,6 +151,8 @@ export default function CompetenciesPage() {
           reload={empComp.reload}
           activeField={null}
           addLabel={t("新增評定", "Add assessment")}
+          searchText={(r) => optionLabel(empOptions, r.employee_id)}
+          searchPlaceholder={t("搜尋員工", "Search employee")}
           defaults={{ assessed_on: today() }}
           allowDelete={() => t("確定刪除這筆評定紀錄？", "Delete this assessment?")}
           validate={(p, id) => {
@@ -217,7 +221,12 @@ function GapTable({
   });
   const grid = useGrid();
   const stateOrder: Record<string, number> = { short: 0, none: 1, expired: 2, ok: 3 };
-  const shown = grid.sortRows(onlyGaps ? lines.filter((l) => l.state !== "ok") : lines, {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const matches = (l: (typeof lines)[number]) =>
+    !q ||
+    `${l.e.employee_no} ${l.e.full_name} ${name(positions, l.a.position_id)} ${name(comps, l.q.competency_id)}`.toLowerCase().includes(q);
+  const shown = grid.sortRows((onlyGaps ? lines.filter((l) => l.state !== "ok") : lines).filter(matches), {
     emp: (l) => `${l.e.employee_no} ${l.e.full_name}`,
     pos: (l) => name(positions, l.a.position_id),
     comp: (l) => name(comps, l.q.competency_id),
@@ -246,6 +255,13 @@ function GapTable({
         <label className="muted">
           {t("基準日", "As of")} <input type="date" value={on} onChange={(e) => e.target.value && setOn(e.target.value)} />
         </label>
+        <input
+          type="search"
+          className="search-box"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("搜尋員工、職位、能力", "Search employee, position, competency")}
+        />
       </div>
       <GridTable grid={grid}>
         <thead>
