@@ -33,3 +33,9 @@
 - 2026-12-18｜階段 C 畫面保留帳號 B 版本（`claude/acct-b-stage-c-ui`），帳號 A 的 `claude/acct-a-stage-c-ui` 不合併｜兩邊同時重複做；B 版範圍較完整（核准紀錄、落差分析、RACI 矩陣、個人頁、儀表板、組織圖）且已實測檢視者唯讀；取代上面帳號 A 的兩項決定（`VersionWorkflow.tsx` 目前沒有頁面使用）｜保留 A 版再補功能｜使用者（記錄：帳號 B）
 - 2026-12-18｜`tenant_members` 取消直接新增、修改、刪除，一律走 `add/set_role/remove_tenant_member` 函式；只有 owner 能授予或異動 owner、admin；公司至少保留一位 owner；任何成員可自行離開（最後一位 owner 除外）｜原本 RLS 讓 admin 能把自己升成 owner、刪掉最後一位 owner，是權限漏洞｜保留 RLS 直接寫入再加 trigger 檢查｜帳號 A（依帳號 B 請求）
 - 2026-12-18｜加入成員只接受「已註冊」的 email，找不到回 `user not found`，不自動寄邀請信｜寄信需要寄信服務與邀請連結，MVP 先不做；代價是 owner/admin 可藉錯誤訊息得知某 email 是否已註冊，因此限定只有 owner/admin 能呼叫｜開放任何成員查詢、或一律回成功｜帳號 A
+
+## 2026-12-24 排序數字規則
+- 規則（使用者指示）：凡是有「排序／優先順序」數字的欄位，手動填入的數字若已被使用，原本的（含更後面的）自動加 1 往後排。
+- 已實作：`departments.sort_order`（trigger `trg_departments_shift_sort`，migration `20261224160123`）。已測試插入、修改、連續進位。
+- 未套用：`job_grades.level_order`。它屬於已核准版本的內容，核准後不可改；自動位移會改到已生效職級，且影響薪資與制度檢查規則。若使用者要套用，需另外設計（例如只在草稿階段檢查重複）。
+- 之後新增任何排序欄位，請照此規則做成 trigger。
