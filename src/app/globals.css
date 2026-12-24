@@ -90,3 +90,27 @@ table.frozen { table-layout: fixed; }
 table.frozen td, table.frozen th { overflow-wrap: anywhere; }
 table.frozen td.row-actions { overflow-wrap: normal; }
 .editing-row > td { padding: 0; background: #f6f8fa; } .editing-row .card { margin: 8px; }
+
+/* 部門人數圖 */
+.seg { display: inline-flex; gap: 8px; margin-left: auto; }
+.hc-scroll { overflow: auto; border: 1px solid #d0d7de; border-radius: 8px; background: #fafbfc; padding: 20px; }
+.hc { width: max-content; margin: 0 auto; --hc-line: 1px dashed #6b7785; }
+.hc-card { width: 220px; flex: none; background: #fff; border-radius: 14px; box-shadow: 0 2px 8px rgba(31, 41, 51, 0.15); overflow: hidden; }
+.hc-head { padding: 3mm 16px; color: #fff; }
+.hc-head.lvl-1 { background: linear-gradient(135deg, #7b5cf0, #5a35d0); }
+.hc-head.lvl-2 { background: linear-gradient(135deg, #e0562c, #b8300f); }
+.hc-head.lvl-3 { background: linear-gradient(135deg, #0f9d70, #087550); }
+.hc-title { font-size: 18px; font-weight: 800; overflow-wrap: anywhere; }
+.hc-sub { font-size: 12px; font-weight: 600; opacity: 0.95; }
+.hc-body { padding: 8px 16px; font-size: 12px; line-height: 1.6; }
+.hc-num { font-weight: 800; color: #1f4b99; font-size: 13px; }
+.hc-warn { margin-left: 4px; padding: 0 4px; border-radius: 4px; background: #fff3cd; color: #8a4b00; font-weight: 700; }
+.hc-branch { display: flex; }
+.hc-kids { display: flex; }
+.hc.v .hc-branch { flex-direction: column; align-items: center; }
+.hc.v .hc-branch:not(.top) { padding: 0 8px; border-top: var(--hc-line); }
+.hc.v .hc-kids { flex-direction: row; align-items: flex-start; justify-content: center; }
+.hc.v .hc-conn, .hc.v .hc-stub { width: 0; height: 14px; border-left: var(--hc-line); }
+.hc.h .hc-branch { flex-direction: row; align-items: center; }
+.hc.h .hc-kids { flex-direction: column; gap: 12px; padding: 6px 0; border-left: var(--hc-line); }
+.hc.h .hc-conn, .hc.h .hc-stub { width: 20px; height: 0; border-top: var(--hc-line); }

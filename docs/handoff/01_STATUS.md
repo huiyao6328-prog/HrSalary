@@ -10,6 +10,8 @@
 - 帳號 A（使用者要求，分支 `claude/acct-a-grid-i18n`，尚未合併，等使用者同意）：所有列表加「點欄名排序（升→降→取消）＋拖曳欄寬（雙擊欄線還原）」，共用元件 `src/components/DataGrid.tsx`，已接到 CrudTable、VersionedTable、員工任職、核准紀錄、成員、能力落差表。另補英文欄位（migration `20261224153733_i18n_more_english_columns`，已套用）：job_titles.job_family_en/aliases_en、responsibilities.category_en、competency_levels.assessment_method_en、kpi_definitions.formula_text_en/data_source_en；畫面對應欄位已加英文輸入格。給帳號 B：這是帳號 A 應使用者要求動到前端，合併前請看一下。
 - 英文版仍會出現中文的原因：使用者自己輸入的資料沒填英文（員工姓名、變更原因、核准意見、沒有 `_en` 的名稱）；介面文字已掃描，皆有英文。
 
+- 帳號 A（使用者要求，分支 `claude/acct-a-equipment`）：第一批「機械設備」進行中。已完成：資料表 `equipment`、`work_cells`（已套用，版本 20261224165622）、`/equipment` 與 `/work-cells` 兩頁、機械建議人力計算（`src/lib/equipment.ts`）；`ct company` 已填入 20 台範例機械與 1 個作業單元（全部虛構）。新組織圖已做：`/headcount` 部門人數圖（部門／職稱／編制與現有／機械，垂直水平可切換，基準日可選）。給帳號 B：這些畫面是帳號 A 應使用者要求做的。
+
 ## 下一步
 1. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。
 2. 薪資引擎：等使用者提供公式。
@@ -73,6 +75,7 @@
 **制度檢查：** `governance_check(p_tenant, p_on)` 回傳 severity（error/warning/info）、rule_code、message（中文）、entity_table、entity_id。14 條規則（含新增的 INCHARGE_GRADE_LOW）：POSITION_NO_GRADE、POSITION_GRADE_NOT_ACTIVE、GRADE_MISMATCH、REPORTING_CYCLE、RESP_NO_ACCOUNTABLE、RESP_NO_RESPONSIBLE、KPI_WEIGHT_SUM、PROCESS_NO_INCHARGE、OVER_HEADCOUNT、EMPLOYEE_NO_ASSIGNMENT、COMPETENCY_GAP、DEPARTMENT_NO_POSITION、POLICY_WEIGHT_SUM、INCHARGE_GRADE_LOW（製程負責人的職級低於制度變數 `in_charge_min_grade`，預設範例值 JG6；變數核准啟用後才檢查）。回傳欄位有 `message`（中文）與 `message_en`（英文）。這是規則式檢查，不是 AI 模型。
 
 ## 待使用者確認（帳號 A 自行決定的事，睡醒後請看）
+- 機械設備第一批：班制設在部門（回覆中斷，暫定）；占用面積做法（機械面積＋操作空間＋廠房樓層，走道另算）；表格項目型態。見 `02_DECISIONS.md` 2026-12-24。
 1. **核准者可以是建立者本人**（預設）。你目前是一人公司，強制換人會卡住。若要嚴格分權，把制度變數 `approval_require_different_user` 改成 true 並核准啟用即可，不用改程式。
 2. **能力、職責、職稱、部門、職位不做版本**，只用「停用」加稽核紀錄；只有職級、KPI 定義、制度變數有版本與核准，因為這三項直接影響薪資與獎金。若你希望能力標準也要核准流程，告訴我。
 3. **每項職責只能有一個 Accountable（最終負責人）**，由資料庫強制。符合文件「避免兩個職位同時是唯一負責人」，但若你們實際有共同負責的情況會被擋。
