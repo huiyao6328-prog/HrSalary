@@ -10,7 +10,7 @@
 - 帳號 A（使用者要求，分支 `claude/acct-a-grid-i18n`，尚未合併，等使用者同意）：所有列表加「點欄名排序（升→降→取消）＋拖曳欄寬（雙擊欄線還原）」，共用元件 `src/components/DataGrid.tsx`，已接到 CrudTable、VersionedTable、員工任職、核准紀錄、成員、能力落差表。另補英文欄位（migration `20261224153733_i18n_more_english_columns`，已套用）：job_titles.job_family_en/aliases_en、responsibilities.category_en、competency_levels.assessment_method_en、kpi_definitions.formula_text_en/data_source_en；畫面對應欄位已加英文輸入格。給帳號 B：這是帳號 A 應使用者要求動到前端，合併前請看一下。
 - 英文版仍會出現中文的原因：使用者自己輸入的資料沒填英文（員工姓名、變更原因、核准意見、沒有 `_en` 的名稱）；介面文字已掃描，皆有英文。
 
-- 帳號 A（使用者要求，分支 `claude/acct-a-equipment`）：第一批「機械設備」進行中。已完成：資料表 `equipment`、`work_cells`（已套用，版本 20261224165622）、`/equipment` 與 `/work-cells` 兩頁、機械建議人力計算（`src/lib/equipment.ts`）；`ct company` 已填入 20 台範例機械與 1 個作業單元（全部虛構）。尚未做：新組織圖（部門／職稱／編制與現有／機械，垂直水平可切換）。給帳號 B：這些畫面是帳號 A 應使用者要求做的。
+- 帳號 A（使用者要求，分支 `claude/acct-a-equipment`）：第一批「機械設備」進行中。已完成：資料表 `equipment`、`work_cells`（已套用，版本 20261224165622）、`/equipment` 與 `/work-cells` 兩頁、機械建議人力計算（`src/lib/equipment.ts`）；`ct company` 已填入 20 台範例機械與 1 個作業單元（全部虛構）。新組織圖已做：`/headcount` 部門人數圖（部門／職稱／編制與現有／機械，垂直水平可切換，基準日可選）。給帳號 B：這些畫面是帳號 A 應使用者要求做的。
 
 ## 下一步
 1. 使用者看過「待使用者確認」清單，有要改的決定再告訴帳號 A。

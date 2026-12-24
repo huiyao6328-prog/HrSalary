@@ -19,6 +19,7 @@ const TABS = [
   { href: "/equipment", zh: "機械設備", en: "Equipment" },
   { href: "/work-cells", zh: "作業單元", en: "Work cells" },
   { href: "/org", zh: "組織圖", en: "Org chart" },
+  { href: "/headcount", zh: "部門人數圖", en: "Headcount" },
   { href: "/process-owners", zh: "製程負責人", en: "Process owners" },
   { href: "/competencies", zh: "能力", en: "Competencies" },
   { href: "/responsibilities", zh: "職責", en: "Responsibilities" },
