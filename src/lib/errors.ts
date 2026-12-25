@@ -8,6 +8,7 @@ const RAISED: [RegExp, Msg][] = [
   [/template already applied/, ["這家公司已經套用過模板，不能重複套用。", "The template has already been applied to this company."]],
   [/tenant has no industry template/, ["這家公司建立時沒有選擇產業模板。", "This company was created without an industry template."]],
   [/not allowed/, ["沒有權限執行此操作。", "You don't have permission to do this."]],
+  [/roster is published/, ["這週班表已發布，不能修改。請先按「取消發布」。", "This week's roster is published. Unpublish it first."]],
   [/department already has an active shift pattern/, ["這個部門已經有使用中的班制。要換班制，請先停用原本的。", "This department already has an active shift pattern. Deactivate it first."]],
   [/shifts must be 2 or 3/, ["班制只能是二班或三班。", "Only two-shift or three-shift patterns are supported."]],
   [/form is not active/, ["這張表格目前沒有生效，不能填寫。請先核准並啟用。", "This form is not active, so it can't be filled in. Approve and activate it first."]],
