@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import CrudTable from "@/components/CrudTable";
 import EmployeeCsv from "@/components/EmployeeCsv";
+import EmployeeProfilePanel from "@/components/EmployeeProfilePanel";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { useInlineAsk } from "@/components/InlineAsk";
@@ -75,13 +76,10 @@ export default function EmployeesPage() {
             activate: t("復職", "Rehire"),
           },
         }}
-        defaults={{ hire_date: today(), employment_type: "regular", nationality: t("台灣", "Taiwan") }}
+        defaults={{ hire_date: today(), employment_type: "regular" }}
         formLayout={[
           ["employee_no", "last_name", "middle_name", "first_name"],
-          ["english_name", "gender", "birth_date", "nationality"],
-          ["email", "personal_email", "mobile", "phone"],
-          ["address", "registered_address"],
-          ["emergency_name", "emergency_relation", "emergency_phone"],
+          ["english_name", "email"],
           ["hire_date", "employment_type", "probation_end"],
           ["manager_employee_id", "work_building_id", "shift_type"],
         ]}
@@ -111,29 +109,7 @@ export default function EmployeesPage() {
           { key: "middle_name", label: t("中間名（Middle name）", "Middle name"), formLabel: t("中間名", "Middle"), hideInList: true, width: 12, hint: t("大部分人沒有，空白即可。", "Most people have none; leave blank.") },
           { key: "first_name", label: t("名（First name）", "First name"), formLabel: t("名", "First name"), required: true, hideInList: true, width: 12 },
           { key: "english_name", label: t("英文姓名／暱稱", "English name / nickname"), formLabel: t("英文姓名", "English name"), width: 18 },
-          {
-            key: "gender",
-            label: t("性別", "Gender"),
-            type: "select",
-            hideInList: true,
-            width: 6,
-            options: [
-              { value: "male", label: t("男", "Male") },
-              { value: "female", label: t("女", "Female") },
-              { value: "other", label: t("其他", "Other") },
-            ],
-          },
-          { key: "birth_date", label: t("出生日期", "Birth date"), type: "date", hideInList: true },
-          { key: "nationality", label: t("國籍", "Nationality"), hideInList: true, width: 10 },
           { key: "email", label: t("公司 Email", "Work email"), hideInList: true, width: 22 },
-          { key: "personal_email", label: t("個人 Email", "Personal email"), hideInList: true, width: 22 },
-          { key: "mobile", label: t("手機", "Mobile"), hideInList: true, width: 13 },
-          { key: "phone", label: t("市話", "Phone"), hideInList: true, width: 13 },
-          { key: "address", label: t("通訊地址", "Mailing address"), hideInList: true, width: 30 },
-          { key: "registered_address", label: t("戶籍地址", "Registered address"), hideInList: true, width: 30, hint: t("和通訊地址相同可以留空。", "Leave blank if the same as the mailing address.") },
-          { key: "emergency_name", label: t("緊急聯絡人", "Emergency contact"), hideInList: true, width: 12 },
-          { key: "emergency_relation", label: t("關係", "Relation"), hideInList: true, width: 8 },
-          { key: "emergency_phone", label: t("緊急聯絡電話", "Emergency phone"), hideInList: true, width: 13 },
           { key: "hire_date", label: t("到職日", "Hire date"), type: "date" },
           {
             key: "employment_type",
@@ -205,6 +181,7 @@ export default function EmployeesPage() {
         ]}
         expandRow={(r) => (
           <>
+            <EmployeeProfilePanel employeeId={r.id} />
             <PrivatePanel employee={r} />
             <AssignmentPanel
             employee={r}

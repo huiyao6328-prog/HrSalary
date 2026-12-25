@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { downloadCsv, parseCsv, toCsv } from "@/lib/csv";
 import { dbErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -55,6 +55,23 @@ export default function EmployeeCsv({ employees, buildings, ready, onDone }: { e
   const [scope, setScope] = useState<"all" | "active">("all");
   const [picked, setPicked] = useState<Set<Col>>(new Set(COLS.filter((c) => c !== "national_id")));
   const lbl = (c: Col) => t(...LABEL[c]);
+
+  // 聯絡與個人資料在另外兩張表（只有擁有者／管理者／人資讀得到）
+  const [extra, setExtra] = useState<Map<string, Row> | null>(null);
+  const loadExtra = async () => {
+    const [c, p] = await Promise.all([
+      supabase.from("employee_contact").select("*").eq("tenant_id", tenant.id),
+      supabase.from("employee_personal").select("*").eq("tenant_id", tenant.id),
+    ]);
+    if (c.error || p.error) return setMsg(dbErrorMessage((c.error ?? p.error)!));
+    const m = new Map<string, Row>();
+    for (const r of [...(c.data ?? []), ...(p.data ?? [])] as Row[]) m.set(r.employee_id, { ...(m.get(r.employee_id) ?? {}), ...r });
+    setExtra(m);
+  };
+  useEffect(() => {
+    loadExtra();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenant.id]);
 
   const byNo = useMemo(() => new Map(employees.map((e) => [e.employee_no as string, e])), [employees]);
 
@@ -114,7 +131,7 @@ export default function EmployeeCsv({ employees, buildings, ready, onDone }: { e
       if (old) {
         for (const [k, v] of Object.entries(payload)) {
           if (k === "employee_no") continue;
-          const cur = k === "manager_no" ? employees.find((e) => e.id === old.manager_employee_id)?.employee_no : k === "work_site_code" ? buildings.find((b) => b.id === old.work_building_id)?.code : k === "national_id" ? undefined : old[k];
+          const cur = k === "manager_no" ? employees.find((e) => e.id === old.manager_employee_id)?.employee_no : k === "work_site_code" ? buildings.find((b) => b.id === old.work_building_id)?.code : k === "national_id" ? undefined : (extra?.get(old.id)?.[k] ?? old[k]);
           if (k === "national_id" || (cur ?? null) !== v) changes.push(lbl(k as Col));
         }
       }
@@ -139,7 +156,7 @@ export default function EmployeeCsv({ employees, buildings, ready, onDone }: { e
     setMsg(t(`已匯入：新增 ${res.inserted} 人、更新 ${res.updated} 人。這次匯入已留下紀錄。`, `Imported: ${res.inserted} added, ${res.updated} updated. The import has been logged.`));
     setPlan(null);
     setText("");
-    await onDone();
+    await Promise.all([onDone(), loadExtra()]);
   }
 
   async function exportCsv() {
@@ -160,7 +177,7 @@ export default function EmployeeCsv({ employees, buildings, ready, onDone }: { e
       if (c === "national_id") return nids.get(e.id) ?? "";
       if (c === "manager_no") return employees.find((x) => x.id === e.manager_employee_id)?.employee_no ?? "";
       if (c === "work_site_code") return buildings.find((b) => b.id === e.work_building_id)?.code ?? "";
-      const v = e[c] as string | null;
+      const v = (extra?.get(e.id)?.[c] ?? e[c]) as string | null;
       return ZH_OUT[c]?.[v ?? ""] ?? v ?? "";
     };
     const { error: logErr } = await supabase.rpc("log_data_export", { p_tenant: tenant.id, p_entity: "employees", p_rows: list.length, p_columns: cols });
@@ -228,7 +245,7 @@ export default function EmployeeCsv({ employees, buildings, ready, onDone }: { e
             spellCheck={false}
           />
           <div className="actions" style={{ marginTop: 10 }}>
-            <button className="primary" disabled={!text.trim() || busy || !ready} onClick={preview}>{ready ? t("預覽", "Preview") : t("員工資料載入中…", "Loading employees…")}</button>
+            <button className="primary" disabled={!text.trim() || busy || !ready || !extra} onClick={preview}>{ready && extra ? t("預覽", "Preview") : t("員工資料載入中…", "Loading employees…")}</button>
           </div>
           {plan && (
             <>

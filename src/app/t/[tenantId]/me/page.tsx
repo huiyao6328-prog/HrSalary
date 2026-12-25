@@ -36,7 +36,13 @@ export default function MyProfilePage() {
     }
     setEmp((data as Row | null) ?? null);
     const f: Record<string, string> = {};
-    for (const x of FIELDS) f[x.key] = ((data as Row | null)?.[x.key] as string) ?? "";
+    let c: Row | null = null;
+    if (data) {
+      const r = await supabase.from("employee_contact").select("*").eq("employee_id", (data as Row).id).maybeSingle();
+      if (r.error) setMsg(dbErrorMessage(r.error));
+      c = (r.data as Row | null) ?? null;
+    }
+    for (const x of FIELDS) f[x.key] = (c?.[x.key] as string) ?? "";
     setForm(f);
   }
   useEffect(() => {
