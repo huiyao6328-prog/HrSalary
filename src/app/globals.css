@@ -44,10 +44,16 @@ header.topbar .row { display: flex; justify-content: space-between; align-items:
 nav.tabs { display: flex; gap: 2px; margin-top: 10px; flex-wrap: wrap; }
 nav.tabs a { padding: 8px 12px; color: #1f2328; border-bottom: 2px solid transparent; font-size: 14px; }
 nav.tabs a.active { border-bottom-color: #fd8c73; font-weight: 600; }
-nav.tabs.groups a { padding: 9px 14px; font-size: 15px; }
-nav.tabs.sub { margin-top: 0; padding: 4px 0; border-top: 1px solid #eaeef2; }
-nav.tabs.sub a { padding: 4px 12px; border-bottom: 0; border-radius: 999px; font-size: 13px; color: #57606a; }
-nav.tabs.sub a.active { background: #dff3e4; color: #1a7f37; }
+nav.tabs.groups { background: #1f5c36; border-radius: 8px 8px 0 0; padding: 4px 6px 0; gap: 2px; }
+nav.tabs.groups:last-child { border-radius: 8px; padding-bottom: 4px; }
+nav.tabs.groups:last-child a { border-radius: 6px; }
+nav.tabs.groups a { padding: 9px 14px; font-size: 15px; color: #e3f2e8; border-bottom: 0; border-radius: 6px 6px 0 0; }
+nav.tabs.groups a:hover { background: rgba(255,255,255,.14); color: #fff; }
+nav.tabs.groups a.active { background: #e6f4ea; color: #14482a; font-weight: 700; }
+nav.tabs.sub { margin-top: 0; background: #e6f4ea; border-radius: 0 0 8px 8px; padding: 6px 8px; gap: 4px; }
+nav.tabs.sub a { padding: 4px 14px; border-bottom: 0; border-radius: 999px; font-size: 13px; color: #2f5d42; }
+nav.tabs.sub a:hover { background: #cfe8d7; }
+nav.tabs.sub a.active { background: #1f5c36; color: #fff; font-weight: 600; }
 nav.tabs a:hover { text-decoration: none; background: #f6f8fa; }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .stat { background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 12px; }
