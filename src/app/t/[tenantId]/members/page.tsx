@@ -8,10 +8,11 @@ import { useInlineAsk } from "@/components/InlineAsk";
 import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 import { useI18n } from "@/lib/i18n";
 import { MemberRole, ROLE_LABELS, useTenant } from "@/lib/tenant";
+import { useRows } from "@/lib/useRows";
 
 type Member = { user_id: string; email: string | null; role: MemberRole; created_at: string };
 
-const ROLES: MemberRole[] = ["owner", "admin", "hr", "approver", "viewer"];
+const ROLES: MemberRole[] = ["owner", "admin", "hr", "approver", "dept_manager", "viewer"];
 const HIGH: MemberRole[] = ["owner", "admin"];
 
 export default function MembersPage() {
@@ -32,6 +33,7 @@ export default function MembersPage() {
     admin: t("全部資料權限，可以管理人資、核准者、檢視者", "Full data access; manages HR, approvers and viewers"),
     hr: t("新增、修改資料與送審", "Adds and edits data, submits for approval"),
     approver: t("核准、退回、啟用版本", "Approves, rejects and activates versions"),
+    dept_manager: t("管理被指定的部門（排班、核准請假與換班）；其餘等同檢視者", "Manages the departments assigned to them (rostering, approving leave and shift swaps); otherwise read-only"),
     viewer: t("只能查看", "Read-only"),
   };
 
@@ -227,6 +229,7 @@ export default function MembersPage() {
                   {manage ? (
                     <select
                       aria-label={t("角色", "Role")}
+                      style={{ minWidth: 110 }}
                       value={m.role}
                       disabled={busy}
                       onChange={(e) => changeRole(m, e.target.value as MemberRole)}
@@ -264,6 +267,8 @@ export default function MembersPage() {
         </tbody>
       </GridTable>
 
+      {tenant.canManageMembers && members && <AccountLinks members={members} />}
+
       <h3>{t("角色說明", "Roles")}</h3>
       <table>
         <tbody>
@@ -275,6 +280,110 @@ export default function MembersPage() {
               <td>{ROLE_HELP[r]}</td>
             </tr>
           ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** 成員進階設定：對應員工（登入帳號 ↔ 員工）、部門主管管哪些部門 */
+function AccountLinks({ members }: { members: Member[] }) {
+  const tenant = useTenant();
+  const { t, nameOf } = useI18n();
+  const employees = useRows("employees", tenant.id, [{ column: "employee_no" }]);
+  const depts = useRows("departments", tenant.id, [{ column: "sort_order" }, { column: "code" }]);
+  const mgrs = useRows("department_managers", tenant.id);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function link(userId: string, employeeId: string) {
+    setBusy(true);
+    setMsg("");
+    const old = employees.rows.find((e) => e.user_id === userId);
+    let error = null;
+    if (old && old.id !== employeeId) ({ error } = await supabase.rpc("link_employee_user", { p_tenant: tenant.id, p_employee: old.id, p_user: null }));
+    if (!error && employeeId) ({ error } = await supabase.rpc("link_employee_user", { p_tenant: tenant.id, p_employee: employeeId, p_user: userId }));
+    setBusy(false);
+    if (error) setMsg(dbErrorMessage(error));
+    await employees.reload();
+  }
+
+  async function toggleDept(userId: string, deptId: string, on: boolean) {
+    setBusy(true);
+    setMsg("");
+    const res = on
+      ? await supabase.from("department_managers").insert({ tenant_id: tenant.id, department_id: deptId, user_id: userId })
+      : await supabase.from("department_managers").delete().eq("tenant_id", tenant.id).eq("department_id", deptId).eq("user_id", userId);
+    setBusy(false);
+    if (res.error) setMsg(dbErrorMessage(res.error));
+    await mgrs.reload();
+  }
+
+  return (
+    <>
+      <h3>{t("成員進階設定", "Member links")}</h3>
+      <p className="muted">
+        {t(
+          "「對應員工」讓這個帳號能在「我的資料」修改自己的聯絡資料。「部門主管」要指定管哪些部門。",
+          "Linking an account to an employee lets them edit their own contact details under My profile. Department managers need their departments assigned."
+        )}
+      </p>
+      {(msg || employees.error || depts.error || mgrs.error) && <p className="error">{msg || employees.error || depts.error || mgrs.error}</p>}
+      <table>
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>{t("角色", "Role")}</th>
+            <th>{t("對應員工", "Linked employee")}</th>
+            <th>{t("管理的部門", "Departments managed")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((m) => {
+            const mine = employees.rows.find((e) => e.user_id === m.user_id);
+            return (
+              <tr key={m.user_id}>
+                <td>{m.email ?? "—"}</td>
+                <td>{t(...ROLE_LABELS[m.role])}</td>
+                <td>
+                  <select
+                    aria-label={t("對應員工", "Linked employee")}
+                    value={mine?.id ?? ""}
+                    disabled={busy}
+                    onChange={(e) => link(m.user_id, e.target.value)}
+                  >
+                    <option value="">{t("（未對應）", "(not linked)")}</option>
+                    {employees.rows
+                      .filter((e) => e.status === "active" && (!e.user_id || e.user_id === m.user_id))
+                      .map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.employee_no} {e.full_name}
+                        </option>
+                      ))}
+                  </select>
+                </td>
+                <td>
+                  {m.role === "dept_manager" ? (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 14px" }}>
+                      {depts.rows
+                        .filter((d) => d.is_active)
+                        .map((d) => {
+                          const on = mgrs.rows.some((x) => x.user_id === m.user_id && x.department_id === d.id);
+                          return (
+                            <label key={d.id} style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                              <input type="checkbox" checked={on} disabled={busy} onChange={(e) => toggleDept(m.user_id, d.id, e.target.checked)} />
+                              {nameOf(d)}
+                            </label>
+                          );
+                        })}
+                    </div>
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </>

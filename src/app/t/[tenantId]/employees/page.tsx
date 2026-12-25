@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import CrudTable from "@/components/CrudTable";
+import EmployeeCsv from "@/components/EmployeeCsv";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { useInlineAsk } from "@/components/InlineAsk";
@@ -16,8 +17,9 @@ const isCurrent = (a: Row, on = today()) => a.effective_from <= on && (!a.effect
 export default function EmployeesPage() {
   const tenant = useTenant();
   const { t, nameOf } = useI18n();
+  const [csvOpen, setCsvOpen] = useState(false);
   const buildings = useRows("buildings", tenant.id, [{ column: "sort_order" }, { column: "code" }]);
-  const { rows, error, reload } = useRows("employees", tenant.id, [{ column: "employee_no" }]);
+  const { rows, loading, error, reload } = useRows("employees", tenant.id, [{ column: "employee_no" }]);
   const assignments = useRows("employee_assignments", tenant.id, [{ column: "effective_from", ascending: false }]);
   const positions = useRows("job_positions", tenant.id, [{ column: "code" }]);
 
@@ -37,6 +39,16 @@ export default function EmployeesPage() {
       </p>
       {(error || assignments.error || positions.error) && (
         <p className="error">{error || assignments.error || positions.error}</p>
+      )}
+      {tenant.canEdit && (
+        <>
+          <div className="actions">
+            <button onClick={() => setCsvOpen(!csvOpen)} aria-expanded={csvOpen}>
+              {csvOpen ? t("收起匯入／匯出", "Hide import / export") : t("匯入／匯出 CSV", "Import / export CSV")}
+            </button>
+          </div>
+          {csvOpen && <EmployeeCsv employees={rows} buildings={buildings.rows} ready={!loading && !buildings.loading} onDone={reload} />}
+        </>
       )}
       <CrudTable
         table="employees"

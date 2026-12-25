@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 
-export type MemberRole = "owner" | "admin" | "hr" | "approver" | "viewer";
+export type MemberRole = "owner" | "admin" | "hr" | "approver" | "dept_manager" | "viewer";
 
 export type TenantInfo = {
   id: string;
@@ -24,6 +24,7 @@ export const ROLE_LABELS: Record<MemberRole, [zh: string, en: string]> = {
   admin: ["管理員", "Admin"],
   hr: ["人資", "HR"],
   approver: ["核准者", "Approver"],
+  dept_manager: ["部門主管", "Department manager"],
   viewer: ["檢視者", "Viewer"],
 };
 
