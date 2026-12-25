@@ -28,6 +28,7 @@ const GROUPS: Group[] = [
     zh: "人員", en: "People",
     tabs: [
       { href: "/employees", zh: "員工與任職", en: "Employees" },
+      { href: "/me", zh: "我的資料", en: "My profile" },
       { href: "/process-owners", zh: "製程負責人", en: "Process owners" },
     ],
   },
