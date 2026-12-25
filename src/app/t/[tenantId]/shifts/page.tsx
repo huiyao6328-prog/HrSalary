@@ -26,13 +26,20 @@ export default function ShiftsPage() {
   const managed = useRows("department_managers", tenant.id);
   const [overrides, setOverrides] = useState<Row[]>([]);
   const [sel, setSel] = useState<{ emp: string; date: string } | null>(null);
+  const publications = useRows("roster_publications", tenant.id);
+  const [view, setView] = useState<"week" | "month">("week");
+  const [dayView, setDayView] = useState<string | null>(null);
+  const [month, setMonth] = useState(today().slice(0, 7));
+  const [monthEntries, setMonthEntries] = useState<Row[]>([]);
+  const [monthOverrides, setMonthOverrides] = useState<Row[]>([]);
+  const [machineFilter, setMachineFilter] = useState("");
   const [deptId, setDeptId] = useState("");
   const [week, setWeek] = useState(mondayOf(today()));
   const [entries, setEntries] = useState<Row[]>([]);
   const [exportMonth, setExportMonth] = useState(today().slice(0, 7));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const all = [depts, patterns, slots, positions, employees, assignments, equipment, managed];
+  const all = [depts, patterns, slots, positions, employees, assignments, equipment, managed, publications];
   const loadError = all.map((x) => x.error).find(Boolean);
 
   const days = weekDates(week);
@@ -56,6 +63,23 @@ export default function ShiftsPage() {
   useEffect(() => {
     loadEntries();
   }, [loadEntries]);
+  useEffect(() => {
+    if (view !== "month") return;
+    let live = true;
+    const md = monthDays(month);
+    Promise.all([
+      supabase.from("roster_entries").select("*").eq("tenant_id", tenant.id).gte("work_date", md[0]).lte("work_date", md[md.length - 1]),
+      supabase.from("equipment_run_overrides").select("*").eq("tenant_id", tenant.id).gte("run_date", md[0]).lte("run_date", md[md.length - 1]),
+    ]).then(([a, o]) => {
+      if (!live) return;
+      if (a.error) setMsg(dbErrorMessage(a.error));
+      else setMonthEntries((a.data ?? []) as Row[]);
+      if (!o.error) setMonthOverrides((o.data ?? []) as Row[]);
+    });
+    return () => {
+      live = false;
+    };
+  }, [view, month, tenant.id]);
 
   const dept = depts.rows.find((d) => d.id === (deptId || depts.rows.find((x) => x.is_active)?.id));
   const pattern = patterns.rows.find((p) => p.is_active && p.department_id === dept?.id);
@@ -70,6 +94,8 @@ export default function ShiftsPage() {
   });
   // 能排這個部門班表的人：擁有者／管理員／人資，或被指定管這個部門的部門主管
   const canRoster = tenant.canEdit || managed.rows.some((m) => m.user_id === tenant.userId && m.department_id === dept?.id);
+  const published = !!dept && publications.rows.some((x) => x.department_id === dept.id && x.week_start === week);
+  const lockMsg = t("這週班表已發布。要修改請先按「取消發布」。", "This week is published. Unpublish it before editing.");
   const machines = equipment.rows.filter((m) => m.department_id === dept?.id && m.is_active && m.status !== "retired");
   const machinePattern = (m: Row) => patterns.rows.find((p) => p.id === m.shift_pattern_id);
   /** 機械某天某班是否開機：先看當天例外（整天），再看每週開機日 */
@@ -96,6 +122,7 @@ export default function ShiftsPage() {
 
   async function cycle(empId: string, date: string) {
     if (!canRoster || pSlots.length === 0) return;
+    if (published) return setMsg(lockMsg);
     if (entryOf(empId, date)?.leave_request_id) {
       setMsg(t("這天是已核准的請假。要改請到「請假與換班」取消請假。", "This day is approved leave. Cancel the leave under Leave & swaps to change it."));
       return;
@@ -150,6 +177,7 @@ export default function ShiftsPage() {
   /** 開機計畫：點某機械某天，在「照計畫／全天停機／全天加開」之間切換 */
   async function toggleRun(m: Row, date: string) {
     if (!canRoster) return;
+    if (published) return setMsg(lockMsg);
     const o = overrides.find((x) => x.equipment_id === m.id && x.run_date === date && !x.slot_id);
     const planned = ((m.run_weekdays as number[]) ?? []).includes(new Date(date + "T00:00:00").getDay());
     setBusy(true);
@@ -159,6 +187,18 @@ export default function ShiftsPage() {
     else res = await supabase.from("equipment_run_overrides").delete().eq("id", o.id).eq("tenant_id", tenant.id);
     if (res.error) setMsg(dbErrorMessage(res.error));
     else await loadEntries();
+    setBusy(false);
+  }
+
+  async function togglePublish() {
+    if (!dept) return;
+    setBusy(true);
+    setMsg("");
+    const res = published
+      ? await supabase.from("roster_publications").delete().eq("tenant_id", tenant.id).eq("department_id", dept.id).eq("week_start", week)
+      : await supabase.from("roster_publications").insert({ tenant_id: tenant.id, department_id: dept.id, week_start: week });
+    if (res.error) setMsg(dbErrorMessage(res.error));
+    else await publications.reload();
     setBusy(false);
   }
 
@@ -267,6 +307,13 @@ export default function ShiftsPage() {
         </label>
       </div>
 
+      {pattern && (
+        <div className="actions">
+          <button className={view === "week" ? "primary" : ""} onClick={() => setView("week")}>{t("週班表", "Week")}</button>
+          <button className={view === "month" ? "primary" : ""} onClick={() => setView("month")}>{t("月班表", "Month")}</button>
+        </div>
+      )}
+
       {!pattern && dept && (
         <div className="card">
           <p>{t(`「${nameOf(dept)}」還沒有班制。`, `"${nameOf(dept)}" has no shift pattern yet.`)}</p>
@@ -285,7 +332,120 @@ export default function ShiftsPage() {
         </div>
       )}
 
-      {pattern && (
+      {pattern && view === "month" && (() => {
+        const md = monthDays(month);
+        const first = md[0];
+        const last = md[md.length - 1];
+        const mPeople = employees.rows.filter((e) => {
+          if (e.status !== "active") return false;
+          return [first, last].some((d) => {
+            const a = currentPrimary(assignments.rows, e.id, d);
+            return !!a && deptPositions.has(a.position_id);
+          });
+        });
+        const mEntries = monthEntries.filter((e) => mPeople.some((p) => p.id === e.employee_id));
+        const filterM = machines.find((m) => m.id === machineFilter);
+        const shown = filterM ? mPeople.filter((p) => mEntries.some((e) => e.employee_id === p.id && e.equipment_id === filterM.id)) : mPeople;
+        const eOf = (emp: string, d: string) => mEntries.find((e) => e.employee_id === emp && e.work_date === d);
+        const mRuns = (m: Row, d: string) => {
+          const o = monthOverrides.find((x) => x.equipment_id === m.id && x.run_date === d && !x.slot_id);
+          return o ? (o.is_running as boolean) : ((m.run_weekdays as number[]) ?? []).includes(new Date(d + "T00:00:00").getDay());
+        };
+        const text = (e: Row | undefined) => {
+          if (!e) return "";
+          if (e.leave_request_id) return t("假", "Leave");
+          if (!e.slot_id) return t("休", "Off");
+          const sl = pSlots.find((x) => x.id === e.slot_id);
+          const ot = Number(e.overtime_hours ?? 0);
+          return `${sl?.code ?? "?"}${ot ? "+" + ot : ""}`;
+        };
+        const bg = (e: Row | undefined) => {
+          if (!e) return undefined;
+          if (e.leave_request_id) return "#f9d7e3";
+          if (!e.slot_id) return "#e4e7eb";
+          return ["#fff1c2", "#ffd9b8", "#cfe3ff"][Math.max(0, pSlots.findIndex((x) => x.id === e.slot_id)) % 3];
+        };
+        const [yy, mm] = month.split("-").map(Number);
+        const shiftMonth = (n: number) => {
+          const d = new Date(yy, mm - 1 + n, 1);
+          setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+        };
+        return (
+          <>
+            <h2>{nameOf(pattern)}　<span className="muted">{t("月班表（唯讀，要改請回週班表）", "Month view (read-only; edit in the week view)")}</span></h2>
+            <div className="toolbar">
+              <button onClick={() => shiftMonth(-1)}>{t("上個月", "Previous")}</button>
+              <input type="month" style={{ width: "auto" }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label={t("月份", "Month")} />
+              <button onClick={() => shiftMonth(1)}>{t("下個月", "Next")}</button>
+              <label className="muted">
+                {t("機械", "Machine")}{" "}
+                <select style={{ width: "auto" }} value={machineFilter} onChange={(e) => setMachineFilter(e.target.value)}>
+                  <option value="">{t("全部", "All")}</option>
+                  {machines.map((m) => <option key={m.id} value={m.id}>{m.code} {nameOf(m)}</option>)}
+                </select>
+              </label>
+            </div>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ fontSize: 12 }}>
+                <thead>
+                  <tr>
+                    <th>{t("人員", "Employee")}</th>
+                    {md.map((d) => (
+                      <th key={d} style={{ textAlign: "center", padding: "4px 2px", minWidth: 34 }}>
+                        <div>{Number(d.slice(8))}</div>
+                        <div className="muted">{dayName(d)}</div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.length === 0 && <tr><td colSpan={md.length + 1} className="muted">{t("沒有符合的人員。", "No matching employees.")}</td></tr>}
+                  {shown.map((p) => (
+                    <tr key={p.id}>
+                      <td style={{ whiteSpace: "nowrap" }}>{p.employee_no} {p.full_name}</td>
+                      {md.map((d) => {
+                        const e = eOf(p.id, d);
+                        const hit = filterM && e?.equipment_id === filterM.id;
+                        return <td key={d} style={{ textAlign: "center", padding: "4px 2px", background: bg(e), fontWeight: hit ? 700 : 400, outline: hit ? "2px solid var(--primary)" : undefined }}>{text(e)}</td>;
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  {filterM ? (
+                    <>
+                      {(slots.rows.filter((x) => x.pattern_id === filterM.shift_pattern_id).sort((a, b) => a.sort_order - b.sort_order)).map((sl) => (
+                        <tr key={sl.id}>
+                          <td><b>{filterM.code} {sl.code}</b> {t("已排／需求", "filled / required")}</td>
+                          {md.map((d) => {
+                            if (!mRuns(filterM, d)) return <td key={d} className="muted" style={{ textAlign: "center" }}>—</td>;
+                            const n = mEntries.filter((e) => e.work_date === d && e.equipment_id === filterM.id && e.slot_id === sl.id).length;
+                            const need = Number(filterM.operator_count ?? 1);
+                            return <td key={d} style={{ textAlign: "center", padding: "4px 2px", background: n < need ? "#fff3cd" : undefined, color: n < need ? "#8a4b00" : "#0b6b3a", fontWeight: 700 }}>{n}/{need}</td>;
+                          })}
+                        </tr>
+                      ))}
+                    </>
+                  ) : (
+                    pSlots.map((sl) => (
+                      <tr key={sl.id}>
+                        <td><b>{sl.code}</b> {t("已排／需求", "filled / required")}</td>
+                        {md.map((d) => {
+                          const n = mEntries.filter((e) => e.work_date === d && e.slot_id === sl.id).length;
+                          const short = n < sl.required_people;
+                          return <td key={d} style={{ textAlign: "center", padding: "4px 2px", background: short ? "#fff3cd" : undefined, color: short ? "#8a4b00" : "#0b6b3a", fontWeight: 700 }}>{n}/{sl.required_people}</td>;
+                        })}
+                      </tr>
+                    ))
+                  )}
+                </tfoot>
+              </table>
+            </div>
+          </>
+        );
+      })()}
+
+      {pattern && view === "week" && (
         <>
           <h2>
             {nameOf(pattern)}　<span className="muted">{t(`每天運轉 ${patternHours(pSlots)} 小時`, `${patternHours(pSlots)} h/day`)}</span>
@@ -325,6 +485,10 @@ export default function ShiftsPage() {
             </b>
             <button onClick={() => setWeek(addDaysIso(week, 7))}>{t("下一週", "Next")}</button>
             <button onClick={() => setWeek(mondayOf(today()))}>{t("本週", "This week")}</button>
+            {published ? <span className="badge info">{t("已發布", "Published")}</span> : <span className="badge warn">{t("草稿", "Draft")}</span>}
+            {canRoster && (
+              <button disabled={busy} onClick={togglePublish}>{published ? t("取消發布", "Unpublish") : t("發布這週", "Publish week")}</button>
+            )}
             <span style={{ flex: 1 }} />
             <label className="muted">
               {t("匯出月份", "Month")} <input type="month" value={exportMonth} onChange={(e) => setExportMonth(e.target.value)} />
@@ -450,7 +614,11 @@ export default function ShiftsPage() {
                     <th>{t("班制", "Pattern")}</th>
                     <th>{t("每班固定加班（小時）", "Fixed OT / shift (h)")}</th>
                     {days.map((d) => (
-                      <th key={d} style={{ textAlign: "center" }}>{d.slice(5)}（{dayName(d)}）</th>
+                      <th key={d} style={{ textAlign: "center" }}>
+                        <button onClick={() => setDayView(dayView === d ? null : d)} aria-label={`${d} ${t("上班人員", "who works")}`} style={{ fontWeight: dayView === d ? 700 : 400, textDecoration: "underline" }}>
+                          {d.slice(5)}（{dayName(d)}）
+                        </button>
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -508,6 +676,33 @@ export default function ShiftsPage() {
                   })}
                 </tbody>
               </table>
+              {dayView && (
+                <div className="card" style={{ margin: "8px 0" }}>
+                  <b>{dayView}（{dayName(dayView)}）{t("上班人員", "Who works")}</b>
+                  {pSlots.map((sl) => {
+                    const list = entries.filter((e) => e.work_date === dayView && e.slot_id === sl.id && people.some((p) => p.id === e.employee_id));
+                    return (
+                      <p key={sl.id} style={{ margin: "4px 0" }}>
+                        <b>{sl.code}</b> {hhmm(sl.start_time)}–{hhmm(sl.end_time)}　
+                        {list.length === 0
+                          ? <span className="muted">{t("沒有人", "nobody")}</span>
+                          : list.map((e) => {
+                              const emp = employees.rows.find((x) => x.id === e.employee_id);
+                              const m = machines.find((x) => x.id === e.equipment_id);
+                              const ot = Number(e.overtime_hours ?? 0);
+                              return <span key={e.id} style={{ marginRight: 14 }}>{emp?.full_name}{m ? `（${m.code}）` : ""}{ot ? ` +${ot}h` : ""}</span>;
+                            })}
+                      </p>
+                    );
+                  })}
+                  {entries.some((e) => e.work_date === dayView && !e.slot_id && people.some((p) => p.id === e.employee_id)) && (
+                    <p className="muted" style={{ margin: "4px 0" }}>
+                      {t("休／請假：", "Off / leave: ")}
+                      {entries.filter((e) => e.work_date === dayView && !e.slot_id && people.some((p) => p.id === e.employee_id)).map((e) => employees.rows.find((x) => x.id === e.employee_id)?.full_name).join("、")}
+                    </p>
+                  )}
+                </div>
+              )}
               <p className="muted">
                 {t("每週開機日：", "Run weekdays: ")}
                 {machines.map((m) => (
