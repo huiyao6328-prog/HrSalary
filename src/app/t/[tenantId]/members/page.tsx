@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
+import { useInlineAsk } from "@/components/InlineAsk";
 import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 import { useI18n } from "@/lib/i18n";
 import { MemberRole, ROLE_LABELS, useTenant } from "@/lib/tenant";
@@ -22,6 +23,7 @@ export default function MembersPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [notice, setNotice] = useState("");
+  const { ask, askRow } = useInlineAsk();
 
   const isOwner = tenant.role === "owner";
   const roleLabel = (r: MemberRole) => t(...ROLE_LABELS[r]);
@@ -97,12 +99,14 @@ export default function MembersPage() {
     const who = m.email ?? t("這位成員", "this member");
     if (
       self &&
-      !window.confirm(
+      !(await ask(
+        m.user_id,
         t(
-          `確定把自己的角色改成「${roleLabel(role)}」？\n改完後你可能無法再管理成員，需要請其他擁有者改回來。`,
-          `Change your own role to ${roleLabel(role)}?\nYou may lose the ability to manage members and need another owner to change it back.`
-        )
-      )
+          `確定把自己的角色改成「${roleLabel(role)}」？改完後你可能無法再管理成員，需要請其他擁有者改回來。`,
+          `Change your own role to ${roleLabel(role)}? You may lose the ability to manage members and need another owner to change it back.`
+        ),
+        { okLabel: t("確定改角色", "Change role"), danger: true }
+      ))
     )
       return load();
     await run(
@@ -119,7 +123,7 @@ export default function MembersPage() {
     const text = self
       ? t("確定要離開這家公司？離開後就看不到公司資料，需要擁有者或管理員重新加入你。", "Leave this company? You will lose access until an owner or admin adds you again.")
       : t(`確定移除 ${who}？對方將無法再看到本公司資料。`, `Remove ${who}? They will lose access to this company.`);
-    if (!window.confirm(text)) return;
+    if (!(await ask(m.user_id, text, { okLabel: self ? t("離開公司", "Leave") : t("移除", "Remove"), danger: true }))) return;
     await run(
       () => supabase.rpc("remove_tenant_member", { p_tenant_id: tenant.id, p_user_id: m.user_id }),
       self ? t("你已離開這家公司。", "You left the company.") : t(`已移除 ${who}。`, `Removed ${who}.`),
@@ -213,7 +217,8 @@ export default function MembersPage() {
             const manage = canManage(m);
             const lastOwner = isLastOwner(m);
             return (
-              <tr key={m.user_id}>
+              <Fragment key={m.user_id}>
+              <tr>
                 <td>
                   {m.email ?? <span className="muted">{t("（只有擁有者、管理員看得到）", "(visible to owners and admins only)")}</span>}{" "}
                   {self && <span className="badge info">{t("你", "You")}</span>}
@@ -252,6 +257,8 @@ export default function MembersPage() {
                   )}
                 </td>
               </tr>
+              {askRow(m.user_id, 4)}
+              </Fragment>
             );
           })}
         </tbody>

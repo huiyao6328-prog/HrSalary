@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { LangToggle, useI18n } from "@/lib/i18n";
+import { ThemeToggle } from "@/lib/theme";
 import { MemberRole, ROLE_LABELS, TenantContext, TenantInfo, rolePermissions } from "@/lib/tenant";
 
 type Tab = { href: string; zh: string; en: string };
@@ -123,6 +124,7 @@ export default function TenantLayout({ children }: { children: React.ReactNode }
               {!tenant.canEdit && <span className="muted">{t("（唯讀）", " (read-only)")}</span>}
             </div>
             <span>
+            <ThemeToggle />{" "}
             <LangToggle />{" "}
             <button
               onClick={async () => {

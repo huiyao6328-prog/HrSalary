@@ -128,18 +128,24 @@ export function GridTable({ grid, children, className }: { grid: Grid; children:
   );
 }
 
+/** 欄位 id 看起來是代碼／狀態／日期／數字時，欄寬用最小（剛好放得下內容） */
+const MIN_COL = /^(__status|__version|__from|__to|__key|__actions|code|no|state|status|version|from|to|time|total|kind|type|role|count|operators|helpers|hours|kw|kwh|cost|area|req|cur|joined|by|action|sort_?order|level.*|.*_no|.*_code|.*_date|.*_on|.*_at|.*_count|.*_qty|.*_order)$/i;
+
 export function GridTh({
   grid,
   id,
   children,
   sortable = true,
   resizable = true,
+  size,
 }: {
   grid: Grid;
   id: string;
   children?: ReactNode;
   sortable?: boolean;
   resizable?: boolean;
+  /** "min" = 最小欄寬（代碼、狀態、數字、日期）；"auto" = 分剩下的空間。沒給就依欄位 id 判斷 */
+  size?: "min" | "auto";
 }) {
   const dir = grid.sort?.id === id ? grid.sort.dir : null;
   const width = grid.widths[id];
@@ -148,7 +154,7 @@ export function GridTh({
       data-col-id={id}
       style={width ? { width } : undefined}
       aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
-      className="grid-th"
+      className={`grid-th${(size ?? (MIN_COL.test(id) ? "min" : "auto")) === "min" ? " col-min" : ""}`}
     >
       {sortable && children ? (
         <button type="button" className="th-sort" onClick={() => grid.toggle(id)}>

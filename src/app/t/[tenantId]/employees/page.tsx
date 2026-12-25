@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import CrudTable from "@/components/CrudTable";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
+import { useInlineAsk } from "@/components/InlineAsk";
 import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 import { useI18n } from "@/lib/i18n";
 import { useTenant } from "@/lib/tenant";
@@ -127,6 +128,7 @@ function AssignmentPanel({
   const [form, setForm] = useState<{ position_id: string; is_primary: boolean; effective_from: string; change_reason: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const { ask, panel, askRow } = useInlineAsk();
 
   const posLabel = (id: string) => {
     const p = positions.find((x) => x.id === id);
@@ -153,9 +155,10 @@ function AssignmentPanel({
   });
 
   async function endAssignment(a: Row) {
-    const date = window.prompt(
-      t(`結束「${posLabel(a.position_id)}」的任職。\n最後任職日（YYYY-MM-DD）：`, `End the assignment to ${posLabel(a.position_id)}.\nLast day (YYYY-MM-DD):`),
-      on
+    const date = await ask(
+      a.id,
+      t(`結束「${posLabel(a.position_id)}」的任職。最後任職日：`, `End the assignment to ${posLabel(a.position_id)}. Last day:`),
+      { input: true, inputType: "date", defaultValue: on }
     );
     if (date === null) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setMsg(t("日期格式應為 YYYY-MM-DD。", "Use the date format YYYY-MM-DD."));
@@ -187,12 +190,14 @@ function AssignmentPanel({
       );
       if (
         open &&
-        !window.confirm(
+        !(await ask(
+          "form",
           t(
-            `這位員工目前的主要任職是「${posLabel(open.position_id)}」，會自動結束（最後任職日 ${addDays(form.effective_from, -1)}）。\n確定調職？`,
-            `The current primary assignment ${posLabel(open.position_id)} will end automatically (last day ${addDays(form.effective_from, -1)}).\nContinue?`
-          )
-        )
+            `這位員工目前的主要任職是「${posLabel(open.position_id)}」，會自動結束（最後任職日 ${addDays(form.effective_from, -1)}）。確定調職？`,
+            `The current primary assignment ${posLabel(open.position_id)} will end automatically (last day ${addDays(form.effective_from, -1)}). Continue?`
+          ),
+          { okLabel: t("確定調職", "Transfer") }
+        ))
       )
         return;
       setBusy(true);
@@ -275,6 +280,7 @@ function AssignmentPanel({
               <input value={form.change_reason} placeholder={t("例如 新進、調職、升遷", "e.g. new hire, transfer, promotion")} onChange={(e) => setForm({ ...form, change_reason: e.target.value })} />
             </label>
           </div>
+          {panel("form")}
           <div className="actions">
             <button className="primary" onClick={add} disabled={busy}>
               {busy ? t("儲存中…", "Saving…") : t("儲存", "Save")}
@@ -309,7 +315,8 @@ function AssignmentPanel({
             </tr>
           )}
           {sortedAssignments.map((a) => (
-            <tr key={a.id}>
+            <Fragment key={a.id}>
+            <tr>
               <td>{posLabel(a.position_id)}</td>
               <td>{a.is_primary ? t("主要", "Primary") : t("兼任", "Secondary")}</td>
               <td>{a.effective_from}</td>
@@ -324,6 +331,8 @@ function AssignmentPanel({
                 )}
               </td>
             </tr>
+            {askRow(a.id, 7)}
+            </Fragment>
           ))}
         </tbody>
       </GridTable>

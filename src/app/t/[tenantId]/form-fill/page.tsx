@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 import { dbErrorMessage } from "@/lib/errors";
 import { answerText, frequencyLabel } from "@/lib/forms";
 import { useI18n } from "@/lib/i18n";
@@ -95,11 +96,18 @@ export default function FormFillPage() {
     await records.reload();
   }
 
+  const grid = useGrid();
   const corrected = new Set(records.rows.filter((r) => r.corrects_record_id).map((r) => r.corrects_record_id));
   const formOf = (id: string) => forms.rows.find((f) => f.id === id);
   const itemsOf = (id: string) => items.rows.filter((i) => i.form_id === id).sort((a, b) => a.sort_order - b.sort_order);
   const eqOf = (id: string | null) => equipment.rows.find((e) => e.id === id);
   const shown = records.rows.slice(0, 50);
+  const sortedShown = grid.sortRows(shown, {
+    date: (r) => r.filled_on,
+    form: (r) => formOf(r.form_id)?.code,
+    machine: (r) => eqOf(r.equipment_id)?.code,
+    by: (r) => users[r.filled_by],
+  });
 
   return (
     <>
@@ -200,15 +208,15 @@ export default function FormFillPage() {
       )}
 
       <h2 style={{ marginTop: 28 }}>{t("填寫紀錄（最近 50 筆）", "Records (latest 50)")}</h2>
-      <table>
+      <GridTable grid={grid}>
         <thead>
           <tr>
-            <th>{t("日期", "Date")}</th>
-            <th>{t("表格", "Form")}</th>
-            <th>{t("機械", "Machine")}</th>
-            <th>{t("內容", "Answers")}</th>
-            <th>{t("填寫人", "By")}</th>
-            <th />
+            <GridTh grid={grid} id="date">{t("日期", "Date")}</GridTh>
+            <GridTh grid={grid} id="form">{t("表格", "Form")}</GridTh>
+            <GridTh grid={grid} id="machine" size="min">{t("機械", "Machine")}</GridTh>
+            <GridTh grid={grid} id="answers" sortable={false}>{t("內容", "Answers")}</GridTh>
+            <GridTh grid={grid} id="by" size="auto">{t("填寫人", "By")}</GridTh>
+            <GridTh grid={grid} id="__actions" sortable={false} resizable={false} />
           </tr>
         </thead>
         <tbody>
@@ -219,7 +227,7 @@ export default function FormFillPage() {
               </td>
             </tr>
           )}
-          {shown.map((r) => {
+          {sortedShown.map((r) => {
             const f = formOf(r.form_id);
             const e = eqOf(r.equipment_id);
             return (
@@ -249,7 +257,7 @@ export default function FormFillPage() {
             );
           })}
         </tbody>
-      </table>
+      </GridTable>
     </>
   );
 }

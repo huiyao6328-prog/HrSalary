@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import CrudTable from "@/components/CrudTable";
+import { useInlineAsk } from "@/components/InlineAsk";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -27,6 +28,7 @@ export default function ProcessOwnersPage() {
   const [showEnded, setShowEnded] = useState(false);
   const [msg, setMsg] = useState("");
   const on = today();
+  const { ask, panel } = useInlineAsk();
 
   const visible = rows.filter((r) => showEnded || !r.effective_to || r.effective_to >= on);
   const missing = procs.rows.filter(
@@ -34,7 +36,7 @@ export default function ProcessOwnersPage() {
   );
 
   async function end(a: Row) {
-    const date = window.prompt(t("最後負責日（YYYY-MM-DD）：", "Last day (YYYY-MM-DD):"), on);
+    const date = await ask(a.id, t("最後負責日：", "Last day:"), { input: true, inputType: "date", defaultValue: on });
     if (date === null) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setMsg(t("日期格式應為 YYYY-MM-DD。", "Use the date format YYYY-MM-DD."));
     if (date < a.effective_from) return setMsg(t("結束日不能早於生效日。", "End date cannot be before the effective date."));
@@ -94,6 +96,7 @@ export default function ProcessOwnersPage() {
           { key: "effective_to", label: t("結束日", "Effective to"), type: "date" },
           { key: "change_reason", label: t("異動原因", "Reason") },
         ]}
+        rowPanel={(r) => panel(r.id)}
         rowActions={(r) =>
           tenant.canEdit && !r.effective_to ? <button onClick={() => end(r)}>{t("結束", "End")}</button> : null
         }
