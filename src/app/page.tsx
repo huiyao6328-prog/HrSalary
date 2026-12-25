@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
+import { ThemeToggle } from "@/lib/theme";
 import { LangToggle, useI18n } from "@/lib/i18n";
 
 type Tenant = { id: string; name: string; name_en?: string | null; slug: string };
@@ -90,7 +91,7 @@ export default function Home() {
       <main className="narrow">
         <div className="toolbar" style={{ justifyContent: "space-between" }}>
           <h1>{t("HrSalary 登入", "Sign in to HrSalary")}</h1>
-          <LangToggle />
+          <ThemeToggle /> <LangToggle />
         </div>
         <p>
           <input placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -110,7 +111,7 @@ export default function Home() {
       <div className="toolbar" style={{ justifyContent: "space-between" }}>
         <h1>{t("我的公司", "My companies")}</h1>
         <span>
-          <LangToggle /> <button onClick={() => supabase.auth.signOut()}>{t("登出", "Sign out")}</button>
+          <ThemeToggle /> <LangToggle /> <button onClick={() => supabase.auth.signOut()}>{t("登出", "Sign out")}</button>
         </span>
       </div>
       <ul className="plain">

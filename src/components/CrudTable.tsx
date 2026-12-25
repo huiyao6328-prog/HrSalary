@@ -7,6 +7,7 @@ import { useTenant } from "@/lib/tenant";
 import { getLang, localName, tr, useI18n } from "@/lib/i18n";
 import type { Option, Row } from "@/lib/useRows";
 import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
+import { useInlineAsk } from "@/components/InlineAsk";
 
 export type FieldDef = {
   key: string;
@@ -51,6 +52,8 @@ type Props = {
   searchPlaceholder?: string;
   rowActions?: (row: Row) => ReactNode;
   expandRow?: (row: Row) => ReactNode;
+  /** 在這一列下方多插一列（例如確認／輸入面板）；回傳 null 就不顯示 */
+  rowPanel?: (row: Row) => ReactNode;
   emptyText?: string;
   /** 存檔前的額外檢查；回傳錯誤訊息表示不能存 */
   validate?: (payload: Record<string, unknown>, editingId: string | null) => string | null;
@@ -108,6 +111,7 @@ export default function CrudTable({
   searchPlaceholder,
   rowActions,
   expandRow,
+  rowPanel,
   emptyText,
   validate,
   confirmDeactivate,
@@ -145,6 +149,7 @@ export default function CrudTable({
   const addText = addLabel ?? t("新增", "Add");
   const isActive = (r: Row) => !activeField || r[activeField.key] === activeField.on;
   const grid = useGrid();
+  const { ask, panel, has } = useInlineAsk();
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const sortGetters: Record<string, (r: Row) => unknown> = {};
@@ -215,7 +220,7 @@ export default function CrudTable({
     if (!activeField) return;
     if (isActive(row)) {
       const text = confirmDeactivate?.(row);
-      if (text && !window.confirm(text)) return;
+      if (text && !(await ask(row.id, text, { okLabel: labels.deactivate, danger: true }))) return;
     }
     const next = isActive(row) ? activeField.off : activeField.on;
     setBusy(true);
@@ -236,7 +241,7 @@ export default function CrudTable({
 
   async function remove(row: Row) {
     const text = allowDelete?.(row);
-    if (text && !window.confirm(text)) return;
+    if (text && !(await ask(row.id, text, { okLabel: t("刪除", "Delete"), danger: true }))) return;
     setBusy(true);
     const { data, error } = await supabase
       .from(writeTable ?? table)
@@ -363,7 +368,7 @@ export default function CrudTable({
         <thead>
           <tr>
             {listFields.map((fd) => (
-              <GridTh key={fd.key} grid={grid} id={fd.key}>
+              <GridTh key={fd.key} grid={grid} id={fd.key} size={fd.type === "number" || fd.type === "date" || /(^|_)(code|no|order|level|sequence|sort)/i.test(fd.key) ? "min" : "auto"}>
                 {fd.label}
               </GridTh>
             ))}
@@ -421,6 +426,14 @@ export default function CrudTable({
                   {rowActions?.(row)}
                 </td>
               </tr>
+              {(rowPanel?.(row) || has(row.id)) && (
+                <tr className="expand">
+                  <td colSpan={colCount}>
+                    {panel(row.id)}
+                    {rowPanel?.(row)}
+                  </td>
+                </tr>
+              )}
               {expandRow && expandedId === row.id && (
                 <tr className="expand">
                   <td colSpan={colCount}>{expandRow(row)}</td>

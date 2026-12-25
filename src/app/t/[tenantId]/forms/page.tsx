@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { useInlineAsk } from "@/components/InlineAsk";
 import VersionedTable from "@/components/VersionedTable";
 import { dbErrorMessage } from "@/lib/errors";
 import { FREQUENCIES, frequencyLabel, ITEM_TYPES, itemTypeLabel } from "@/lib/forms";
@@ -100,6 +101,7 @@ function ItemsEditor({ form, items, reload }: { form: Row; items: Row[]; reload:
   const [editId, setEditId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const { ask, askRow } = useInlineAsk();
   const sorted = [...items].sort((a, b) => a.sort_order - b.sort_order);
 
   function open(item?: Row) {
@@ -152,7 +154,7 @@ function ItemsEditor({ form, items, reload }: { form: Row; items: Row[]; reload:
   }
 
   async function remove(item: Row) {
-    if (!confirm(t(`確定刪除項目「${item.label}」？`, `Delete item "${item.label}"?`))) return;
+    if (!(await ask(item.id, t(`確定刪除項目「${item.label}」？`, `Delete item "${item.label}"?`), { okLabel: t("刪除", "Delete"), danger: true }))) return;
     setBusy(true);
     const { error } = await supabase.from("form_items").delete().eq("id", item.id).eq("tenant_id", tenant.id);
     setBusy(false);
@@ -253,7 +255,8 @@ function ItemsEditor({ form, items, reload }: { form: Row; items: Row[]; reload:
             </tr>
           )}
           {sorted.map((i) => (
-            <tr key={i.id}>
+            <Fragment key={i.id}>
+            <tr>
               <td>{i.sort_order}</td>
               <td>{nameOf(i, "label")}</td>
               <td>{itemTypeLabel(i.item_type)}</td>
@@ -270,6 +273,8 @@ function ItemsEditor({ form, items, reload }: { form: Row; items: Row[]; reload:
                 )}
               </td>
             </tr>
+            {askRow(i.id, 6)}
+            </Fragment>
           ))}
         </tbody>
       </table>

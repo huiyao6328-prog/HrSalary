@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { useTenant } from "@/lib/tenant";
+import { useInlineAsk } from "@/components/InlineAsk";
 import Dashboard from "@/components/Dashboard";
 
 const COUNTS = [
@@ -43,6 +44,7 @@ export default function Overview() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [template, setTemplate] = useState<Template | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const { ask, panel } = useInlineAsk();
   const [msg, setMsg] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -72,7 +74,8 @@ export default function Overview() {
     const d = template.content.departments?.length ?? 0;
     const g = Array.isArray(template.content.job_grades) ? template.content.job_grades.length : 10;
     const p = template.content.processes?.length ?? 0;
-    const ok = window.confirm(
+    const ok = await ask(
+      "page",
       t(
         `確定要套用「${nameOf(template)}」嗎？\n\n會建立 ${d} 個部門、${p} 個製程（預設都歸生產部），以及 ${g} 個草稿職級和範例制度變數（草稿）。\n\n每家公司只能套用一次，套用後可以自行修改或停用。`,
         `Apply "${nameOf(template)}"?\n\nThis creates ${d} departments, ${p} processes (all under Production by default), ${g} draft job grades and example policy variables (drafts).\n\nA template can be applied only once per company. You can edit or deactivate anything afterwards.`
@@ -96,12 +99,13 @@ export default function Overview() {
 
   async function backfill() {
     if (
-      !window.confirm(
+      !(await ask(
+        "page",
         t(
           "依模板補上部門、製程、職級的中英文名稱，以及制度變數的英文說明。\n\n只會覆蓋仍是模板原始英文名稱的中文名稱；你改過的名稱不會動。已生效的職級只補英文名稱。",
           "Fill in Chinese/English names for departments, processes and job grades from the template, plus English descriptions for policy variables.\n\nOnly names still equal to the original English template name are replaced; names you changed are kept. Active job grades only get the English name."
         )
-      )
+      ))
     )
       return;
     setBusy(true);
@@ -196,6 +200,7 @@ export default function Overview() {
             )}
           </>
         )}
+        {panel("page")}
         {notice && <p className="notice">{notice}</p>}
         {msg && <p className="error">{msg}</p>}
       </div>

@@ -78,3 +78,8 @@
 - 組織卡片圖的檢查表單改為連到表格模組：`position_forms`（職位↔表格編號↔上班/下班/不限），加上職責用到的表格（`responsibility_forms`），重複只顯示一次；職責來的在卡片上不能取消。以表格編號對應，所以永遠顯示目前使用中的版本。
 - 卡片顯示今天填了沒有（只看有沒有當日紀錄），「填寫」連到 `/form-fill?code=編號`。
 - 舊文字清單轉成草稿表格後，`job_positions.daily_checklist` 欄位已移除，避免兩套並存。
+
+## 2026-12-25 風格切換、欄寬預設、就地確認（帳號 A）
+- 風格 = 顏色＋字型大小＋圓角＋疏密一起換，共 5 種（標準綠、簡潔藍、專業灰、柔和青、深色）。顏色全用 CSS 變數（`globals.css` 開頭），新增樣式請用變數，不要寫死色碼。選擇存在瀏覽器 localStorage（`hr-theme`），不存資料庫。
+- 欄寬：代碼、排序、狀態、日期、數字欄預設最小寬度（`GridTh` 依欄位 id 判斷，或明確傳 `size="min"|"auto"`），其餘欄分剩下空間；拖欄寬後仍以使用者為準。
+- 不再使用瀏覽器 `prompt`／`confirm`：一律用 `useInlineAsk`（`src/components/InlineAsk.tsx`），在原列下方或原區塊展開確認／輸入面板。未使用的 `VersionWorkflow.tsx` 已刪除。

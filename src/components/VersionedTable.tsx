@@ -1,6 +1,7 @@
 "use client";
 
-import { ReactNode, useState } from "react";
+import { Fragment, ReactNode, useState } from "react";
+import { useInlineAsk } from "@/components/InlineAsk";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -73,6 +74,7 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
   const enCols = useEnglishColumns(table, fields.filter((f) => f.bilingual).map((f) => f.key));
 
   const grid = useGrid();
+  const { ask, askRow } = useInlineAsk();
   const getters: Record<string, (r: Row) => unknown> = {
     __key: (r) => r[keyField],
     __version: (r) => r.version,
@@ -134,13 +136,13 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
   }
 
   async function approve(r: Row) {
-    const c = window.prompt(t(`核准「${title(r)}」。\n核准意見（可留空）：`, `Approve ${title(r)}.\nComment (optional):`), "");
+    const c = await ask(r.id, t(`核准「${title(r)}」。核准意見（可留空）：`, `Approve ${title(r)}. Comment (optional):`), { input: true, okLabel: t("核准", "Approve") });
     if (c === null) return;
     await transition(r, "approve", c.trim() || null);
   }
 
   async function reject(r: Row) {
-    const c = window.prompt(t(`退回「${title(r)}」為草稿。\n退回原因：`, `Return ${title(r)} to draft.\nReason:`), "");
+    const c = await ask(r.id, t(`退回「${title(r)}」為草稿。退回原因：`, `Return ${title(r)} to draft. Reason:`), { input: true, okLabel: t("退回", "Return"), danger: true });
     if (c === null) return;
     if (!c.trim()) return setMsg(t("請填寫退回原因。", "Please enter a reason."));
     await transition(r, "reject", c.trim());
@@ -158,17 +160,17 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
           `\n\nThe current active ${versionLabel(current.version)} will be archived automatically, ending ${addDays(r.effective_from, -1)}.`
         )
       : "";
-    if (!window.confirm(t(`確定啟用「${title(r)}」？生效日 ${r.effective_from}。${note}`, `Activate ${title(r)}, effective ${r.effective_from}?${note}`))) return;
+    if (!(await ask(r.id, t(`確定啟用「${title(r)}」？生效日 ${r.effective_from}。${note}`, `Activate ${title(r)}, effective ${r.effective_from}?${note}`), { okLabel: t("啟用", "Activate") }))) return;
     await transition(r, "activate");
   }
 
   async function archive(r: Row) {
-    if (!window.confirm(t(`確定封存「${title(r)}」？封存後不能再啟用。`, `Archive ${title(r)}? It can't be reactivated.`))) return;
+    if (!(await ask(r.id, t(`確定封存「${title(r)}」？封存後不能再啟用。`, `Archive ${title(r)}? It can't be reactivated.`), { okLabel: t("封存", "Archive"), danger: true }))) return;
     await transition(r, "archive");
   }
 
   async function remove(r: Row) {
-    if (!window.confirm(t(`確定刪除草稿「${title(r)}」？`, `Delete draft ${title(r)}?`))) return;
+    if (!(await ask(r.id, t(`確定刪除草稿「${title(r)}」？`, `Delete draft ${title(r)}?`), { okLabel: t("刪除", "Delete"), danger: true }))) return;
     await run(() => supabase.from(table).delete().eq("id", r.id).eq("tenant_id", tenant.id).select("id"), true);
   }
 
@@ -344,7 +346,8 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
               );
             const s = statusInfo(r.status);
             return (
-              <tr key={r.id} className={r.status === "archived" ? "inactive" : ""}>
+              <Fragment key={r.id}>
+              <tr className={r.status === "archived" ? "inactive" : ""}>
                 <td>
                   <code>{r[keyField]}</code>
                 </td>
@@ -415,6 +418,8 @@ export default function VersionedTable({ table, keyField, rows, reload, columns,
                   )}
                 </td>
               </tr>
+              {askRow(r.id, 12)}
+              </Fragment>
             );
           })}
         </tbody>

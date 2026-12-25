@@ -1,5 +1,6 @@
 "use client";
 
+import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ReactNode, useState } from "react";
@@ -35,6 +36,9 @@ export default function EmployeeProfilePage() {
   const all = [employees, assignments, positions, depts, procs, grades, procAssign, comps, posReq, empComp, kpiDefs, posKpis, resp, posResp];
   const loading = all.some((x) => x.loading);
   const loadError = all.map((x) => x.error).find(Boolean);
+  const g1 = useGrid();
+  const g2 = useGrid();
+  const g3 = useGrid();
   const base = `/t/${tenant.id}`;
 
   const e = employees.rows.find((x) => x.id === employeeId);
@@ -137,20 +141,27 @@ export default function EmployeeProfilePage() {
       </div>
 
       <Section title={t("任職歷程", "Assignment history")} link={`${base}/employees`} linkText={t("到員工與任職修改", "Edit in Employees")}>
-        <table>
+        <GridTable grid={g1}>
           <thead>
             <tr>
-              <th>{t("職位", "Position")}</th>
-              <th>{t("類型", "Type")}</th>
-              <th>{t("生效日", "From")}</th>
-              <th>{t("結束日", "To")}</th>
-              <th>{t("原因", "Reason")}</th>
-              <th>{t("狀態", "Status")}</th>
+              <GridTh grid={g1} id="position">{t("職位", "Position")}</GridTh>
+              <GridTh grid={g1} id="type">{t("類型", "Type")}</GridTh>
+              <GridTh grid={g1} id="from">{t("生效日", "From")}</GridTh>
+              <GridTh grid={g1} id="to">{t("結束日", "To")}</GridTh>
+              <GridTh grid={g1} id="reason" size="auto">{t("原因", "Reason")}</GridTh>
+              <GridTh grid={g1} id="state">{t("狀態", "Status")}</GridTh>
             </tr>
           </thead>
           <tbody>
             {mine.length === 0 && <Empty cols={6} text={t("尚無任職紀錄。", "No assignments yet.")} />}
-            {mine.map((a) => (
+            {g1.sortRows(mine, {
+              position: (a) => label(positions.rows, a.position_id),
+              type: (a) => (a.is_primary ? 0 : 1),
+              from: (a) => a.effective_from,
+              to: (a) => a.effective_to,
+              reason: (a) => a.change_reason,
+              state: (a) => (a.effective_from > on ? 0 : !a.effective_to || a.effective_to >= on ? 1 : 2),
+            }).map((a) => (
               <tr key={a.id}>
                 <td>{label(positions.rows, a.position_id)}</td>
                 <td>{a.is_primary ? t("主要", "Primary") : t("兼任", "Secondary")}</td>
@@ -161,25 +172,29 @@ export default function EmployeeProfilePage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </GridTable>
       </Section>
 
       <Section title={t("製程負責人", "Process ownership")} link={`${base}/process-owners`} linkText={t("到製程負責人修改", "Edit in Process owners")}>
-        <table>
+        <GridTable grid={g2}>
           <thead>
             <tr>
-              <th>{t("製程", "Process")}</th>
-              <th>{t("角色", "Role")}</th>
-              <th>{t("生效日", "From")}</th>
-              <th>{t("結束日", "To")}</th>
-              <th>{t("狀態", "Status")}</th>
+              <GridTh grid={g2} id="process" size="auto">{t("製程", "Process")}</GridTh>
+              <GridTh grid={g2} id="role">{t("角色", "Role")}</GridTh>
+              <GridTh grid={g2} id="from">{t("生效日", "From")}</GridTh>
+              <GridTh grid={g2} id="to">{t("結束日", "To")}</GridTh>
+              <GridTh grid={g2} id="state">{t("狀態", "Status")}</GridTh>
             </tr>
           </thead>
           <tbody>
             {procAssign.rows.filter((x) => x.employee_id === e.id).length === 0 && <Empty cols={5} text={t("沒有擔任製程負責人或代理人。", "Not an owner or deputy of any process.")} />}
-            {procAssign.rows
-              .filter((x) => x.employee_id === e.id)
-              .map((x) => (
+            {g2.sortRows(procAssign.rows.filter((x) => x.employee_id === e.id), {
+              process: (x) => label(procs.rows, x.process_id),
+              role: (x) => ROLE_LABEL[x.role] ?? x.role,
+              from: (x) => x.effective_from,
+              to: (x) => x.effective_to,
+              state: (x) => (x.effective_from > on ? 0 : !x.effective_to || x.effective_to >= on ? 1 : 2),
+            }).map((x) => (
                 <tr key={x.id}>
                   <td>{label(procs.rows, x.process_id)}</td>
                   <td>{ROLE_LABEL[x.role] ?? x.role}</td>
@@ -189,24 +204,29 @@ export default function EmployeeProfilePage() {
                 </tr>
               ))}
           </tbody>
-        </table>
+        </GridTable>
       </Section>
 
       <Section title={t("能力（主要職位要求）", "Competencies (primary position)")} link={`${base}/competencies`} linkText={t("到能力修改", "Edit in Competencies")}>
-        <table>
+        <GridTable grid={g3}>
           <thead>
             <tr>
-              <th>{t("能力", "Competency")}</th>
-              <th>{t("需求", "Required")}</th>
-              <th>{t("目前", "Current")}</th>
-              <th>{t("結果", "Result")}</th>
+              <GridTh grid={g3} id="comp" size="auto">{t("能力", "Competency")}</GridTh>
+              <GridTh grid={g3} id="req">{t("需求", "Required")}</GridTh>
+              <GridTh grid={g3} id="cur">{t("目前", "Current")}</GridTh>
+              <GridTh grid={g3} id="result">{t("結果", "Result")}</GridTh>
             </tr>
           </thead>
           <tbody>
             {gaps.length === 0 && (
               <Empty cols={4} text={primary ? t("主要職位沒有設定能力需求。", "The primary position has no competency requirements.") : t("基準日沒有主要任職。", "No primary assignment on this date.")} />
             )}
-            {gaps.map(({ q, state, latest }) => (
+            {g3.sortRows(gaps, {
+              comp: (x) => label(comps.rows, x.q.competency_id),
+              req: (x) => x.q.required_level,
+              cur: (x) => x.latest?.level,
+              result: (x) => x.state,
+            }).map(({ q, state, latest }) => (
               <tr key={q.id}>
                 <td>{label(comps.rows, q.competency_id)}</td>
                 <td>{q.required_level}</td>
@@ -215,7 +235,7 @@ export default function EmployeeProfilePage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </GridTable>
         {history.length > 0 && (
           <details>
             <summary className="muted">{t(`全部評定紀錄（${history.length}）`, `All assessments (${history.length})`)}</summary>
