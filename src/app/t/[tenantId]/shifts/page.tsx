@@ -98,11 +98,22 @@ export default function ShiftsPage() {
   const lockMsg = t("這週班表已發布。要修改請先按「取消發布」。", "This week is published. Unpublish it before editing.");
   const machines = equipment.rows.filter((m) => m.department_id === dept?.id && m.is_active && m.status !== "retired");
   const machinePattern = (m: Row) => patterns.rows.find((p) => p.id === m.shift_pattern_id);
-  /** 機械某天某班是否開機：先看當天例外（整天），再看每週開機日 */
-  const runs = (m: Row, date: string) => {
-    const o = overrides.find((x) => x.equipment_id === m.id && x.run_date === date && !x.slot_id);
+  /** 機械某天（整天基準）是否開機：先看當天整天例外，再看每週開機日 */
+  const baseRun = (m: Row, date: string, ovs: Row[] = overrides) => {
+    const o = ovs.find((x) => x.equipment_id === m.id && x.run_date === date && !x.slot_id);
     if (o) return o.is_running as boolean;
     return ((m.run_weekdays as number[]) ?? []).includes(new Date(date + "T00:00:00").getDay());
+  };
+  /** 某班是否開機：單一班別的例外優先，其次整天例外，最後每週開機日 */
+  const runsSlot = (m: Row, date: string, slotId: string, ovs: Row[] = overrides) => {
+    const o = ovs.find((x) => x.equipment_id === m.id && x.run_date === date && x.slot_id === slotId);
+    return o ? (o.is_running as boolean) : baseRun(m, date, ovs);
+  };
+  const machineSlots = (m: Row) => slots.rows.filter((x) => x.pattern_id === m.shift_pattern_id).sort((a, b) => a.sort_order - b.sort_order);
+  /** 當天有沒有任何一班開機 */
+  const runs = (m: Row, date: string, ovs: Row[] = overrides) => {
+    const ms = machineSlots(m);
+    return ms.length ? ms.some((x) => runsSlot(m, date, x.id, ovs)) : baseRun(m, date, ovs);
   };
   const entryOf = (empId: string, date: string) => entries.find((e) => e.employee_id === empId && e.work_date === date);
   const slotOf = (id: string | null) => pSlots.find((s) => s.id === id);
@@ -182,9 +193,33 @@ export default function ShiftsPage() {
     const planned = ((m.run_weekdays as number[]) ?? []).includes(new Date(date + "T00:00:00").getDay());
     setBusy(true);
     setMsg("");
+    // 這天有單一班別的例外：整天按鈕先把它們全部清掉（回到計畫）；整天的設定不和單班例外並存
+    const hadSlotOverrides = overrides.some((x) => x.equipment_id === m.id && x.run_date === date && x.slot_id);
+    if (hadSlotOverrides) {
+      const clr = await supabase.from("equipment_run_overrides").delete().eq("tenant_id", tenant.id).eq("equipment_id", m.id).eq("run_date", date).not("slot_id", "is", null);
+      if (clr.error) setMsg(dbErrorMessage(clr.error));
+      else await loadEntries();
+      setBusy(false);
+      return;
+    }
     let res;
     if (!o) res = await supabase.from("equipment_run_overrides").insert({ tenant_id: tenant.id, equipment_id: m.id, run_date: date, is_running: !planned });
     else res = await supabase.from("equipment_run_overrides").delete().eq("id", o.id).eq("tenant_id", tenant.id);
+    if (res.error) setMsg(dbErrorMessage(res.error));
+    else await loadEntries();
+    setBusy(false);
+  }
+
+  /** 只停（或只加開）某一班：點一次建立例外，再點一次取消例外 */
+  async function toggleSlotRun(m: Row, date: string, slotId: string) {
+    if (!canRoster) return;
+    if (published) return setMsg(lockMsg);
+    const o = overrides.find((x) => x.equipment_id === m.id && x.run_date === date && x.slot_id === slotId);
+    setBusy(true);
+    setMsg("");
+    const res = o
+      ? await supabase.from("equipment_run_overrides").delete().eq("id", o.id).eq("tenant_id", tenant.id)
+      : await supabase.from("equipment_run_overrides").insert({ tenant_id: tenant.id, equipment_id: m.id, run_date: date, slot_id: slotId, is_running: !baseRun(m, date) });
     if (res.error) setMsg(dbErrorMessage(res.error));
     else await loadEntries();
     setBusy(false);
@@ -347,10 +382,7 @@ export default function ShiftsPage() {
         const filterM = machines.find((m) => m.id === machineFilter);
         const shown = filterM ? mPeople.filter((p) => mEntries.some((e) => e.employee_id === p.id && e.equipment_id === filterM.id)) : mPeople;
         const eOf = (emp: string, d: string) => mEntries.find((e) => e.employee_id === emp && e.work_date === d);
-        const mRuns = (m: Row, d: string) => {
-          const o = monthOverrides.find((x) => x.equipment_id === m.id && x.run_date === d && !x.slot_id);
-          return o ? (o.is_running as boolean) : ((m.run_weekdays as number[]) ?? []).includes(new Date(d + "T00:00:00").getDay());
-        };
+
         const text = (e: Row | undefined) => {
           if (!e) return "";
           if (e.leave_request_id) return t("假", "Leave");
@@ -418,7 +450,7 @@ export default function ShiftsPage() {
                         <tr key={sl.id}>
                           <td><b>{filterM.code} {sl.code}</b> {t("已排／需求", "filled / required")}</td>
                           {md.map((d) => {
-                            if (!mRuns(filterM, d)) return <td key={d} className="muted" style={{ textAlign: "center" }}>—</td>;
+                            if (!runsSlot(filterM, d, sl.id, monthOverrides)) return <td key={d} className="muted" style={{ textAlign: "center" }}>—</td>;
                             const n = mEntries.filter((e) => e.work_date === d && e.equipment_id === filterM.id && e.slot_id === sl.id).length;
                             const need = Number(filterM.operator_count ?? 1);
                             return <td key={d} style={{ textAlign: "center", padding: "4px 2px", background: n < need ? "#fff3cd" : undefined, color: n < need ? "#8a4b00" : "#0b6b3a", fontWeight: 700 }}>{n}/{need}</td>;
@@ -547,7 +579,8 @@ export default function ShiftsPage() {
             const slotKey = !cur ? "" : cur.slot_id ? cur.slot_id : REST;
             const slot = slotOf(cur?.slot_id ?? null);
             const m = machines.find((x) => x.id === cur?.equipment_id);
-            const choices = machines.filter((x) => runs(x, sel.date));
+            const sid = cur?.slot_id ?? null;
+            const choices = machines.filter((x) => (sid && machineSlots(x).some((sl) => sl.id === sid) ? runsSlot(x, sel.date, sid) : runs(x, sel.date)));
             return (
               <div className="card" style={{ margin: "8px 0" }}>
                 <b>{emp?.employee_no} {emp?.full_name}　{sel.date}（{dayName(sel.date)}）</b>
@@ -657,18 +690,39 @@ export default function ShiftsPage() {
                         </td>
                         {days.map((d) => {
                           const on = runs(m, d);
-                          const exc = overrides.some((x) => x.equipment_id === m.id && x.run_date === d && !x.slot_id);
+                          const exc = overrides.some((x) => x.equipment_id === m.id && x.run_date === d);
                           return (
                             <td key={d} style={{ textAlign: "center", padding: 4 }}>
                               <button
                                 disabled={!canRoster || busy}
                                 onClick={() => toggleRun(m, d)}
                                 aria-label={`${m.code} ${d}`}
+                                title={t("整天：照計畫／停機／加開", "Whole day: plan / stop / extra run")}
                                 style={{ minWidth: 56, background: on ? (exc ? "#ffe3a3" : "#d6f0dc") : "#e4e7eb", fontWeight: 700 }}
                               >
-                                {on ? (mSlots.length ? mSlots.map((x) => x.code).join("") : t("開", "Run")) : t("停", "Off")}
+                                {on ? (mSlots.length ? mSlots.filter((x) => runsSlot(m, d, x.id)).map((x) => x.code).join("") : t("開", "Run")) : t("停", "Off")}
                                 {exc ? "*" : ""}
                               </button>
+                              {mSlots.length > 0 && (
+                                <div style={{ display: "flex", gap: 2, justifyContent: "center", marginTop: 2 }}>
+                                  {mSlots.map((x) => {
+                                    const r = runsSlot(m, d, x.id);
+                                    const so = overrides.some((o) => o.equipment_id === m.id && o.run_date === d && o.slot_id === x.id);
+                                    return (
+                                      <button
+                                        key={x.id}
+                                        disabled={!canRoster || busy}
+                                        onClick={() => toggleSlotRun(m, d, x.id)}
+                                        aria-label={`${m.code} ${d} ${x.code}`}
+                                        title={t(`只${r ? "停" : "開"} ${x.code} 班`, `Only ${r ? "stop" : "run"} ${x.code}`)}
+                                        style={{ padding: "0 6px", fontSize: 11, background: r ? (so ? "#ffe3a3" : "#d6f0dc") : "#e4e7eb", textDecoration: r ? undefined : "line-through" }}
+                                      >
+                                        {x.code}{so ? "*" : ""}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </td>
                           );
                         })}
@@ -788,7 +842,7 @@ export default function ShiftsPage() {
                           {days.map((d) => {
                             if (!runs(m, d)) return <td key={d} className="muted" style={{ textAlign: "center" }}>—</td>;
                             const need = Number(m.operator_count ?? 1);
-                            const parts = mSlots.map((x) => {
+                            const parts = mSlots.filter((x) => runsSlot(m, d, x.id)).map((x) => {
                               const n = entries.filter((e) => e.equipment_id === m.id && e.work_date === d && e.slot_id === x.id).length;
                               return { code: x.code, n, short: n < need };
                             });
