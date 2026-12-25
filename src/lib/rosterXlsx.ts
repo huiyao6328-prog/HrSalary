@@ -15,7 +15,7 @@ export type RosterXlsxInput = {
   entries: Row[]; // 該月 roster_entries
   /** 機械代碼（equipment_id → code），有的話格子顯示「早 M1 +3」 */
   machines?: Record<string, string>;
-  labels: { employee: string; off: string; days: string; hours: string; offDays: string; shiftCol: string; filled: string; legend: string };
+  labels: { employee: string; off: string; leave?: string; days: string; hours: string; offDays: string; shiftCol: string; filled: string; legend: string };
   fileName: string;
 };
 
@@ -93,7 +93,7 @@ export async function exportRosterXlsx(inp: RosterXlsxInput) {
         return;
       }
       if (!e.slot_id) {
-        cell.value = L.off;
+        cell.value = e.leave_request_id ? (L.leave ?? L.off) : L.off;
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREY } };
         off++;
         return;

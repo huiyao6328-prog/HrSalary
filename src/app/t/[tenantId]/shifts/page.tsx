@@ -96,6 +96,11 @@ export default function ShiftsPage() {
 
   async function cycle(empId: string, date: string) {
     if (!canRoster || pSlots.length === 0) return;
+    if (entryOf(empId, date)?.leave_request_id) {
+      setMsg(t("這天是已核准的請假。要改請到「請假與換班」取消請假。", "This day is approved leave. Cancel the leave under Leave & swaps to change it."));
+      return;
+    }
+    setMsg("");
     setSel({ emp: empId, date });
   }
 
@@ -203,6 +208,7 @@ export default function ShiftsPage() {
       labels: {
         employee: t("人員", "Employee"),
         off: t("休", "Off"),
+        leave: t("假", "Leave"),
         days: t("上班天數", "Work days"),
         offDays: t("休息天數", "Off days"),
         hours: t("工時", "Hours"),
@@ -218,6 +224,7 @@ export default function ShiftsPage() {
   const cellText = (empId: string, date: string) => {
     const e = entryOf(empId, date);
     if (!e) return "";
+    if (e.leave_request_id) return t("假", "Leave");
     if (!e.slot_id) return t("休", "Off");
     const m = machines.find((x) => x.id === e.equipment_id);
     const ot = Number(e.overtime_hours ?? 0);
@@ -226,6 +233,7 @@ export default function ShiftsPage() {
   const cellStyle = (empId: string, date: string) => {
     const e = entryOf(empId, date);
     if (!e) return { background: "#fff" };
+    if (e.leave_request_id) return { background: "#f9d7e3" };
     if (!e.slot_id) return { background: "#e4e7eb" };
     const i = pSlots.findIndex((s) => s.id === e.slot_id);
     return { background: ["#fff1c2", "#ffd9b8", "#cfe3ff"][Math.max(0, i) % 3] };
