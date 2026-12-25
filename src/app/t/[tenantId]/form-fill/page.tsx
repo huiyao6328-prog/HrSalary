@@ -33,7 +33,9 @@ export default function FormFillPage() {
   const canFill = ["owner", "admin", "hr", "approver"].includes(tenant.role);
   const active = forms.rows.filter((f) => f.status === "active");
   useEffect(() => {
-    if (!formId && active.length) setFormId(active[0].id);
+    if (formId || !active.length) return;
+    const code = new URLSearchParams(window.location.search).get("code");
+    setFormId((active.find((f) => f.code === code) ?? active[0]).id);
   }, [active, formId]);
   const form = forms.rows.find((f) => f.id === formId);
   const formItems = items.rows.filter((i) => i.form_id === formId).sort((a, b) => a.sort_order - b.sort_order);
