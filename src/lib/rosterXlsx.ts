@@ -13,7 +13,9 @@ export type RosterXlsxInput = {
   people: { id: string; no: string; name: string }[];
   slots: Row[]; // 該部門班制的班別（已排序）
   entries: Row[]; // 該月 roster_entries
-  labels: { employee: string; off: string; days: string; hours: string; offDays: string; shiftCol: string; filled: string; legend: string };
+  /** 機械代碼（equipment_id → code），有的話格子顯示「早 M1 +3」 */
+  machines?: Record<string, string>;
+  labels: { employee: string; off: string; leave?: string; days: string; hours: string; offDays: string; shiftCol: string; filled: string; legend: string };
   fileName: string;
 };
 
@@ -91,17 +93,19 @@ export async function exportRosterXlsx(inp: RosterXlsxInput) {
         return;
       }
       if (!e.slot_id) {
-        cell.value = L.off;
+        cell.value = e.leave_request_id ? (L.leave ?? L.off) : L.off;
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREY } };
         off++;
         return;
       }
       const s = inp.slots[slotIdx.get(e.slot_id) ?? 0];
-      cell.value = s?.code ?? "?";
+      const ot = Number(e.overtime_hours ?? 0);
+      const mc = e.equipment_id ? inp.machines?.[e.equipment_id] : undefined;
+      cell.value = `${s?.code ?? "?"}${mc ? " " + mc : ""}${ot ? ` +${ot}` : ""}`;
       cell.font = { bold: true };
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SLOT_FILL[(slotIdx.get(e.slot_id) ?? 0) % SLOT_FILL.length] } };
       work++;
-      hours += s ? slotHours(s) : 0;
+      hours += (s ? slotHours(s) : 0) + Number(e.overtime_hours ?? 0);
     });
     [work, off, hours].forEach((v, i) => {
       const c = ws.getCell(r, 3 + nDay + i);
