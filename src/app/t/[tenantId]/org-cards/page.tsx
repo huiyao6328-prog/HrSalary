@@ -3,11 +3,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { holdersByPosition } from "@/lib/assign";
 import { dbErrorMessage } from "@/lib/errors";
-import { Check, checklistText, parseChecklist } from "@/lib/checklist";
+import Link from "next/link";
+import { frequencyLabel } from "@/lib/forms";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { useTenant } from "@/lib/tenant";
 import { Row, today, useRows } from "@/lib/useRows";
+
+type PosForm = { code: string; timing: "am" | "pm" | "any"; fromDuty: boolean; form: Row | undefined; items: number; doneToday: boolean };
 
 type Field = "dept" | "title" | "name" | "resp" | "checklist";
 
@@ -17,6 +20,11 @@ type Ctx = {
   depts: Row[];
   titles: Row[];
   employees: Row[];
+  /** 位置 id → 要填的表格（職位直接指定＋職責用到的） */
+  formsOf: (positionId: string) => PosForm[];
+  allForms: Row[];
+  directOf: (positionId: string) => Row[];
+  base: string;
   open: Set<string>;
   toggleOpen: (key: string) => void;
   editing: { id: string; focus: Field } | null;
@@ -39,7 +47,13 @@ export default function OrgCardsPage() {
   const titles = useRows("job_titles", tenant.id, [{ column: "code" }]);
   const assignments = useRows("employee_assignments", tenant.id);
   const employees = useRows("employees", tenant.id, [{ column: "employee_no" }]);
-  const all = [positions, depts, titles, assignments, employees];
+  const posForms = useRows("position_forms", tenant.id, [{ column: "form_code" }]);
+  const forms = useRows("forms", tenant.id, [{ column: "code" }, { column: "version", ascending: false }]);
+  const formItems = useRows("form_items", tenant.id);
+  const records = useRows("form_records", tenant.id);
+  const respForms = useRows("responsibility_forms", tenant.id);
+  const posResp = useRows("position_responsibilities", tenant.id);
+  const all = [positions, depts, titles, assignments, employees, posForms, forms, formItems, records, respForms, posResp];
   const loadError = all.map((x) => x.error).find(Boolean);
 
   useEffect(() => {
@@ -69,7 +83,33 @@ export default function OrgCardsPage() {
     if (parent) children.set(parent.id, [...(children.get(parent.id) ?? []), p]);
     else roots.push(p);
   }
+  const live = (code: string) =>
+    forms.rows.find((f) => f.code === code && f.status === "active") ?? forms.rows.find((f) => f.code === code);
+  const formsOf = (pid: string): PosForm[] => {
+    const out = new Map<string, PosForm>();
+    const add = (code: string, timing: PosForm["timing"], fromDuty: boolean) => {
+      if (out.has(code)) return;
+      const f = live(code);
+      const ids = new Set(forms.rows.filter((x) => x.code === code).map((x) => x.id));
+      out.set(code, {
+        code,
+        timing,
+        fromDuty,
+        form: f,
+        items: f ? formItems.rows.filter((i) => i.form_id === f.id).length : 0,
+        doneToday: records.rows.some((r) => ids.has(r.form_id) && r.filled_on === today()),
+      });
+    };
+    for (const d of posForms.rows.filter((x) => x.position_id === pid)) add(d.form_code, d.timing, false);
+    const rids = new Set(posResp.rows.filter((x) => x.position_id === pid).map((x) => x.responsibility_id));
+    for (const r of respForms.rows.filter((x) => rids.has(x.responsibility_id))) add(r.form_code, "any", true);
+    return [...out.values()];
+  };
   const ctx: Ctx = {
+    formsOf,
+    allForms: forms.rows,
+    directOf: (pid) => posForms.rows.filter((x) => x.position_id === pid),
+    base: `/t/${tenant.id}`,
     children,
     holders: holdersByPosition(assignments.rows, employees.rows, today()),
     depts: depts.rows,
@@ -96,7 +136,7 @@ export default function OrgCardsPage() {
     },
     canEdit: tenant.canEdit,
     reload: async () => {
-      await Promise.all([positions.reload(), assignments.reload()]);
+      await Promise.all([positions.reload(), assignments.reload(), posForms.reload()]);
     },
   };
 
@@ -200,12 +240,12 @@ function Card({ p, lvl, ctx }: { p: Row; lvl: number; ctx: Ctx }) {
   const title = ctx.titles.find((x) => x.id === p.job_title_id);
   const hs = ctx.holders.get(p.id) ?? [];
   const names = hs.map((h) => h.employee.full_name).join(t("、", ", "));
-  const checklist: Check[] = Array.isArray(p.daily_checklist) ? p.daily_checklist : [];
+  const checklist = ctx.formsOf(p.id);
   const duty = nameOf(p, "duty_text");
   const isEditing = ctx.editing?.id === p.id;
   const click = () => ctx.canEdit && !ctx.editing && ctx.startEdit(p.id, "dept");
 
-  if (isEditing) return <EditCard p={p} lvl={lvl} ctx={ctx} focus={ctx.editing!.focus} holderId={hs.find((h) => h.primary)?.employee.id ?? ""} checklist={checklist} />;
+  if (isEditing) return <EditCard p={p} lvl={lvl} ctx={ctx} focus={ctx.editing!.focus} holderId={hs.find((h) => h.primary)?.employee.id ?? ""} />;
 
   const sec = (key: "resp" | "checklist", label: string, body: React.ReactNode) => {
     const k = `${p.id}:${key}`;
@@ -236,16 +276,34 @@ function Card({ p, lvl, ctx }: { p: Row; lvl: number; ctx: Ctx }) {
           "checklist",
           `${t("檢查表單", "Checklist")} (${checklist.length})`,
           checklist.length ? (
-            <ul>
-              {checklist.map((c, i) => (
-                <li key={i}>
-                  <span className={`oc-tag ${c.p}`}>{c.p === "am" ? t("上班", "Start") : t("下班", "End")}</span>
-                  {c.t}
-                </li>
+            <div>
+              {checklist.map((c) => (
+                <div key={c.code} className="oc-frm">
+                  <div className="oc-frm-head">
+                    <button type="button" className="oc-link" onClick={(e) => { e.stopPropagation(); ctx.toggleOpen(`${p.id}:f:${c.code}`); }}>
+                      {c.timing !== "any" && <span className={`oc-tag ${c.timing}`}>{c.timing === "am" ? t("上班", "Start") : t("下班", "End")}</span>}
+                      <b>{c.form ? nameOf(c.form) : c.code}</b>
+                    </button>
+                    {c.form?.status === "active" ? (
+                      <span>
+                        <span className={c.doneToday ? "oc-done" : "oc-todo"}>{c.doneToday ? "✔" : t("未填", "Open")}</span>{" "}
+                        <Link className="oc-go" href={`${ctx.base}/form-fill?code=${encodeURIComponent(c.code)}`} onClick={(e) => e.stopPropagation()}>
+                          {t("填寫", "Fill")}
+                        </Link>
+                      </span>
+                    ) : (
+                      <span className="oc-todo">{t("未啟用", "Inactive")}</span>
+                    )}
+                  </div>
+                  <div className="oc-src">
+                    {c.code} · {c.form ? frequencyLabel(c.form.frequency) : "—"} · {c.items} {t("項", "items")}
+                    {c.fromDuty && ` · ${t("來自職責", "from duty")}`}
+                  </div>
+                </div>
               ))}
-            </ul>
+            </div>
           ) : (
-            <span className="muted">{t("尚未填寫", "Not filled in")}</span>
+            <span className="muted">{t("尚未指定表格", "No forms assigned")}</span>
           )
         )}
       </div>
@@ -253,14 +311,20 @@ function Card({ p, lvl, ctx }: { p: Row; lvl: number; ctx: Ctx }) {
   );
 }
 
-function EditCard({ p, lvl, ctx, focus, holderId, checklist }: { p: Row; lvl: number; ctx: Ctx; focus: Field; holderId: string; checklist: Check[] }) {
+function EditCard({ p, lvl, ctx, focus, holderId }: { p: Row; lvl: number; ctx: Ctx; focus: Field; holderId: string }) {
   const { t, nameOf } = useI18n();
   const [dept, setDept] = useState<string>(p.department_id ?? "");
   const [title, setTitle] = useState<string>(p.job_title_id ?? "");
   const [emp, setEmp] = useState<string>(holderId);
   const [resp, setResp] = useState<string>(p.duty_text ?? "");
   const [respEn, setRespEn] = useState<string>(p.duty_text_en ?? "");
-  const [list, setList] = useState<string>(checklistText(checklist));
+  const direct = ctx.directOf(p.id);
+  const fromDuty = new Set(ctx.formsOf(p.id).filter((f) => f.fromDuty).map((f) => f.code));
+  const [sel, setSel] = useState<Record<string, "am" | "pm" | "any" | "">>(() => {
+    const m: Record<string, "am" | "pm" | "any" | ""> = {};
+    for (const d of direct) m[d.form_code] = d.timing;
+    return m;
+  });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const refs = useRef<Record<string, HTMLElement | null>>({});
@@ -279,13 +343,24 @@ function EditCard({ p, lvl, ctx, focus, holderId, checklist }: { p: Row; lvl: nu
         job_title_id: title,
         duty_text: resp.trim() || null,
         duty_text_en: respEn.trim() || null,
-        daily_checklist: parseChecklist(list),
       })
       .eq("id", p.id)
       .eq("tenant_id", p.tenant_id);
     if (error) {
       setBusy(false);
       return setMsg(dbErrorMessage(error));
+    }
+    // 表格對應：先刪掉取消勾選的，再新增或更新其餘的
+    for (const d of direct) {
+      if (!sel[d.form_code]) {
+        const r = await supabase.from("position_forms").delete().eq("id", d.id);
+        if (r.error) { setBusy(false); return setMsg(dbErrorMessage(r.error)); }
+      }
+    }
+    for (const [code, timing] of Object.entries(sel)) {
+      if (!timing) continue;
+      const r = await supabase.from("position_forms").upsert({ tenant_id: p.tenant_id, position_id: p.id, form_code: code, timing }, { onConflict: "position_id,form_code" });
+      if (r.error) { setBusy(false); return setMsg(dbErrorMessage(r.error)); }
     }
     if (emp && emp !== holderId) {
       const r = await supabase.rpc("transfer_employee", { p_employee_id: emp, p_position_id: p.id, p_effective_from: today(), p_reason: null });
@@ -300,6 +375,7 @@ function EditCard({ p, lvl, ctx, focus, holderId, checklist }: { p: Row; lvl: nu
     ctx.stopEdit();
   }
 
+  const codes = [...new Set(ctx.allForms.map((f) => f.code as string))].sort();
   const opt = (rows: Row[], cur: string, label: (r: Row) => string) =>
     rows.filter((r) => r.is_active !== false || r.id === cur).map((r) => (
       <option key={r.id} value={r.id}>
@@ -347,10 +423,26 @@ function EditCard({ p, lvl, ctx, focus, holderId, checklist }: { p: Row; lvl: nu
           {t("工作責任（英文，選填）", "Duties (English, optional)")}
           <textarea rows={2} value={respEn} onChange={(e) => setRespEn(e.target.value)} />
         </label>
-        <label>
-          {t("檢查表單（一行一項，行首 AM: 或 PM:）", "Checklist (one per line, prefix AM: or PM:)")}
-          <textarea ref={(el) => { refs.current.checklist = el; }} rows={5} value={list} onChange={(e) => setList(e.target.value)} placeholder={"AM: 確認當日生產排程\nPM: 填寫當日產量"} />
-        </label>
+        <div ref={(el) => { refs.current.checklist = el; }} tabIndex={-1} className="oc-pick">
+          <div className="oc-pick-title">{t("檢查表單（選這個職位要填的表格）", "Checklist forms (pick the forms for this position)")}</div>
+          {codes.map((c) => {
+            const f = ctx.allForms.filter((x) => x.code === c).sort((a, b) => b.version - a.version)[0];
+            const duty = fromDuty.has(c);
+            const cur = duty && !sel[c] ? "any" : sel[c] ?? "";
+            return (
+              <div key={c} className="oc-pick-row">
+                <input type="checkbox" checked={duty || !!cur} disabled={duty} onChange={(e) => setSel({ ...sel, [c]: e.target.checked ? "any" : "" })} aria-label={c} />
+                <span>{f ? nameOf(f) : c} <span className="muted">{c}</span>{duty && <span className="oc-tag am">{t("來自職責", "from duty")}</span>}</span>
+                <select disabled={duty || !cur} value={cur || "any"} onChange={(e) => setSel({ ...sel, [c]: e.target.value as "am" | "pm" | "any" })}>
+                  <option value="am">{t("上班", "Start")}</option>
+                  <option value="pm">{t("下班", "End")}</option>
+                  <option value="any">{t("不限", "Any")}</option>
+                </select>
+              </div>
+            );
+          })}
+          {!codes.length && <span className="muted">{t("還沒有表格，請先到「表格」建立。", "No forms yet. Create one under Forms.")}</span>}
+        </div>
         {msg && <p className="error">{msg}</p>}
         <div className="actions">
           <button className="primary" disabled={busy} onClick={save}>
