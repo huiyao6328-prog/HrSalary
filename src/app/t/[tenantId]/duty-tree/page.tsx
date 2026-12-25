@@ -2,6 +2,7 @@
 
 import { ReactNode, useState } from "react";
 import { currentFormByCode, frequencyLabel } from "@/lib/forms";
+import { ZoomBox } from "@/components/ZoomBox";
 import { useI18n } from "@/lib/i18n";
 import { versionLabel } from "@/lib/status";
 import { useTenant } from "@/lib/tenant";
@@ -184,11 +185,11 @@ export default function DutyTreePage() {
           </button>
         </div>
       </div>
-      <div className="hc-scroll">
+      <ZoomBox>
         <div className={`hc ${dir}`}>
           <Branch n={root} top />
         </div>
-      </div>
+      </ZoomBox>
     </>
   );
 }

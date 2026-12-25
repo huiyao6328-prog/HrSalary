@@ -5,6 +5,7 @@ import { holdersByPosition } from "@/lib/assign";
 import { dbErrorMessage } from "@/lib/errors";
 import Link from "next/link";
 import { frequencyLabel } from "@/lib/forms";
+import { ZoomBox } from "@/components/ZoomBox";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { useTenant } from "@/lib/tenant";
@@ -165,7 +166,7 @@ export default function OrgCardsPage() {
           </button>
         </div>
       </div>
-      <div className="hc-scroll">
+      <ZoomBox>
         <div className={`hc ${dir}`}>
           {roots.length === 0 ? (
             <p className="muted">{t("還沒有職位。", "No positions yet.")}</p>
@@ -181,7 +182,7 @@ export default function OrgCardsPage() {
             </div>
           )}
         </div>
-      </div>
+      </ZoomBox>
       {menu && <ContextMenu x={menu.x} y={menu.y} onPick={(f) => ctx.startEdit(menu.id, f)} />}
     </>
   );

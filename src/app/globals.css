@@ -224,3 +224,12 @@ button.th-sort { white-space: normal; text-align: left; }
 button { white-space: nowrap; }
 th.grid-th, button.th-sort { word-break: keep-all; }
 td code { overflow-wrap: anywhere; }
+
+/* 圖表縮放（src/components/ZoomBox.tsx） */
+.zoom-wrap { position: relative; }
+.zoom-ctl { position: absolute; top: 8px; right: 18px; z-index: 3; display: flex; gap: 6px; align-items: center; }
+.zoom-btn { padding: 5px 7px; line-height: 0; background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.zoom-btn.on { background: var(--primary); border-color: var(--primary); color: var(--on-accent); }
+.zoom-panel { display: flex; gap: 4px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 4px 6px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.zoom-pct { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
+.hc .org-node { width: 260px; flex: none; }
