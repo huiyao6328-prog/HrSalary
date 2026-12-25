@@ -497,6 +497,7 @@ export default function ShiftsPage() {
               {t("匯出 Excel", "Export Excel")}
             </button>
           </div>
+          {!canRoster && !published && <p className="notice">{t("這週的班表還沒有發布，發布後才看得到。", "This week's roster has not been published yet.")}</p>}
           <div style={{ overflowX: "auto" }}>
             <table>
               <thead>
