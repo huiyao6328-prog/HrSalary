@@ -23,7 +23,13 @@ export type FieldDef = {
   /** 表單裡留一格空白（只用在 formColumns 版面） */
   gap?: boolean;
   /** 輸入框寬度：xs = 約 6 個字元（數字、短代碼），s = 約 12 個字元；沒給時數字欄自動用 xs、日期用 s */
-  width?: "xs" | "s";
+  width?: "xs" | "s" | number;
+  /** 依其他欄位目前的值決定選項（例如依廠房列出樓層） */
+  optionsFn?: (form: Record<string, string>) => Option[];
+  /** 這個欄位改變時，清空哪些欄位（例如換廠房就清掉樓層） */
+  resetKeys?: string[];
+  /** 表單裡顯示的短欄名；有設時，右上角「？」會顯示完整欄名與說明 */
+  formLabel?: string;
   hideInForm?: boolean;
   /** 排序用的值；沒給就用欄位原始值（選單欄位用選項文字） */
   sortValue?: (row: Row) => unknown;
@@ -71,6 +77,8 @@ type Props = {
   allowDelete?: (row: Row) => string | null;
   /** 編輯表單固定幾欄（窄螢幕自動減少）；沒給就依寬度自動排 */
   formColumns?: number;
+  /** 表單的列：每列是欄位 key 的清單，一列一組，欄寬各自依內容；沒列到的欄位放最後一列 */
+  formLayout?: string[][];
 };
 
 type FormState = Record<string, string>;
@@ -125,6 +133,7 @@ export default function CrudTable({
   fixed,
   allowDelete,
   formColumns,
+  formLayout,
 }: Props) {
   const tenant = useTenant();
   const { t } = useI18n();
@@ -269,10 +278,15 @@ export default function CrudTable({
 
   function renderInput(fd: FieldDef) {
     const value = form?.[fd.key] ?? "";
-    const set = (v: string) => setForm((f) => ({ ...(f ?? {}), [fd.key]: v }));
+    const set = (v: string) =>
+      setForm((f) => {
+        const n = { ...(f ?? {}), [fd.key]: v };
+        for (const k of fd.resetKeys ?? []) n[k] = "";
+        return n;
+      });
     const disabled = !!editingId && fd.createOnly;
     if (fd.type === "select") {
-      const opts = (fd.options ?? []).filter(
+      const opts = (fd.optionsFn ? fd.optionsFn(form ?? {}) : fd.options ?? []).filter(
         (o) => !(fd.excludeSelf && o.value === editingId) && (!o.inactive || o.value === value)
       );
       return (
@@ -314,18 +328,22 @@ export default function CrudTable({
   const formCard = form ? (
     <div className="card form">
       <h3>{editingId ? t("編輯", "Edit") : addText}</h3>
-      <div className="grid" style={formColumns ? ({ "--cols": formColumns } as React.CSSProperties) : undefined} data-cols={formColumns ? "fixed" : undefined}>
-        {layoutFields.map((fd) =>
+      {(() => {
+        const field = (fd: FieldDef) =>
           fd.gap ? (
             <div key={fd.key} aria-hidden="true" />
           ) : (
-            <label key={fd.key} className={`f-${fd.width ?? (fd.type === "number" ? "xs" : fd.type === "date" ? "s" : "full")}`}>
+            <label
+              key={fd.key}
+              className={`f-${typeof fd.width === "string" ? fd.width : fd.width ? "n" : fd.type === "number" ? "xs" : fd.type === "date" ? "s" : "full"}`}
+              style={typeof fd.width === "number" ? { width: `calc(${fd.width}ch + 28px)` } : undefined}
+            >
               <span className="f-label">
-                {fd.label}
+                {fd.formLabel ?? fd.label}
                 {fd.required && <em className="req">*</em>}
               </span>
               {renderInput(fd)}
-              {fd.hint && (
+              {(fd.hint || fd.formLabel) && (
                 <>
                   <button
                     type="button"
@@ -339,13 +357,41 @@ export default function CrudTable({
                   >
                     ?
                   </button>
-                  {hintOpen === fd.key && <small className="hint-pop">{fd.hint}</small>}
+                  {hintOpen === fd.key && (
+                    <small className="hint-pop">
+                      {fd.formLabel ? fd.label : ""}
+                      {fd.formLabel && fd.hint ? "：" : ""}
+                      {fd.hint}
+                    </small>
+                  )}
                 </>
               )}
             </label>
-          )
-        )}
-      </div>
+          );
+        if (!formLayout)
+          return (
+            <div className="grid" style={formColumns ? ({ "--cols": formColumns } as React.CSSProperties) : undefined} data-cols={formColumns ? "fixed" : undefined}>
+              {layoutFields.map(field)}
+            </div>
+          );
+        const byKey = new Map(layoutFields.map((f) => [f.key, f]));
+        const listed = new Set(formLayout.flat());
+        const rowsOf = formLayout.map((keys) =>
+          keys.flatMap((k) => [byKey.get(k), listed.has(`${k}_en`) ? undefined : byKey.get(`${k}_en`)]).filter((x): x is FieldDef => !!x)
+        );
+        const used = new Set(rowsOf.flat().map((f) => f.key));
+        const rest = layoutFields.filter((f) => !used.has(f.key));
+        if (rest.length) rowsOf.push(rest);
+        return (
+          <div className="frows">
+            {rowsOf.map((r, i) => (
+              <div className="frow" key={i}>
+                {r.map(field)}
+              </div>
+            ))}
+          </div>
+        );
+      })()}
       <div className="actions">
         <button className="primary" onClick={save} disabled={busy}>
           {busy ? t("儲存中…", "Saving…") : t("儲存", "Save")}

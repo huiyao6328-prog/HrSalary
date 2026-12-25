@@ -53,7 +53,7 @@
 **制度檢查：** `governance_check(p_tenant, p_on)` 回傳 severity（error/warning/info）、rule_code、message（中文）、entity_table、entity_id。14 條規則（含新增的 INCHARGE_GRADE_LOW）：POSITION_NO_GRADE、POSITION_GRADE_NOT_ACTIVE、GRADE_MISMATCH、REPORTING_CYCLE、RESP_NO_ACCOUNTABLE、RESP_NO_RESPONSIBLE、KPI_WEIGHT_SUM、PROCESS_NO_INCHARGE、OVER_HEADCOUNT、EMPLOYEE_NO_ASSIGNMENT、COMPETENCY_GAP、DEPARTMENT_NO_POSITION、POLICY_WEIGHT_SUM、INCHARGE_GRADE_LOW（製程負責人的職級低於制度變數 `in_charge_min_grade`，預設範例值 JG6；變數核准啟用後才檢查）。回傳欄位有 `message`（中文）與 `message_en`（英文）。這是規則式檢查，不是 AI 模型。
 
 ## 階段 A 之後新增的表與函式（2026-12-24，帳號 A；皆有 tenant_id、RLS、稽核；讀＝成員，寫＝owner/admin/hr）
-- migration（版本號 = 資料庫版本號）：`20261224153733_i18n_more_english_columns`、`20261224160123_department_sort_order_shift`、`20261224165622_equipment_and_work_cells`、`20261224170629_shifts_roster_power_policy`、`20261224171536_forms_and_records`、`20261224172556_position_duty_text_and_checklist`、`20261225000501_position_forms`。
+- migration（版本號 = 資料庫版本號）：`20261224153733_i18n_more_english_columns`、`20261224160123_department_sort_order_shift`、`20261224165622_equipment_and_work_cells`、`20261224170629_shifts_roster_power_policy`、`20261224171536_forms_and_records`、`20261224172556_position_duty_text_and_checklist`、`20261225000501_position_forms`、`20261225150351_sites_and_capacity_units`。
 - `equipment`（機械）、`work_cells`（作業單元）：機械有代碼、製程、部門、規格、廠牌、財產編號、電壓、功率 kW、面積、操作空間、廠房樓層、狀態、操作員／幫手／一人可兼管台數；財產編號在公司內唯一。
 - `shift_patterns`（班制，每部門同時只能一個使用中）、`shift_slots`（班別：時段、每班需求人數）、`roster_entries`（每人每天一格；slot 空 = 休）。RPC `create_shift_pattern(p_tenant, p_department, 2|3)`。
 - 電費制度變數：`electricity_rate`、`power_load_factor`、`power_working_days`（走一般版本核准流程；`policy_variable_defaults()` 已含）。
@@ -61,3 +61,4 @@
 - `job_positions` 新增 `duty_text`、`duty_text_en`。`daily_checklist` 已於 20261225000501 移除，改用 `position_forms`。
 - `departments.sort_order` 有觸發器：填入已存在的數字時，原本的數字自動 +1 往後排。
 - `position_forms`（職位 ↔ 表格編號 ↔ 填寫時機 am/pm/any；唯一鍵 position_id+form_code；owner/admin/hr 可寫、成員可讀、有稽核）。舊文字清單已轉成草稿表格 `CK-<職位代碼>-AM/PM`，待核准。
+- `buildings`、`building_floors`、`capacity_units`：廠房、樓層、產能單位主檔（後台維護）。`equipment` 的文字欄 `building`/`floor`/`capacity` 已刪除，改用 `building_id`、`floor_id`、`capacity_qty`＋`capacity_unit_id`；舊資料已自動轉換。新公司建立時自動帶 sheet/hr、pcs/min、m/min（trigger `seed_capacity_units`）。

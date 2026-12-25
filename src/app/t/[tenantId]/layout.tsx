@@ -53,6 +53,8 @@ const GROUPS: Group[] = [
     tabs: [
       { href: "/equipment", zh: "機械設備", en: "Equipment" },
       { href: "/work-cells", zh: "作業單元", en: "Work cells" },
+      { href: "/buildings", zh: "廠房與樓層", en: "Buildings & floors" },
+      { href: "/capacity-units", zh: "產能單位", en: "Capacity units" },
       { href: "/shifts", zh: "班制與班表", en: "Shifts" },
       { href: "/power", zh: "電費與面積", en: "Power & area" },
     ],

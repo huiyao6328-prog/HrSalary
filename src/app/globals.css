@@ -244,3 +244,9 @@ td code { overflow-wrap: anywhere; }
 .f-label { padding-right: 22px; }
 .hint-btn { position: absolute; top: 0; right: 0; width: 18px; height: 18px; padding: 0; border-radius: 50%; line-height: 1; font-size: 12px; font-weight: 700; color: var(--link); border-color: var(--link); background: var(--surface); }
 .hint-pop { position: absolute; z-index: 5; top: 22px; right: 0; width: max-content; max-width: 260px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 10px; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: calc(var(--fs) - 1px); line-height: 1.45; }
+.frows .frow { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; padding: 10px 0; border-top: 1px dashed var(--line-soft); }
+.frows .frow:first-child { border-top: 0; padding-top: 0; }
+.frows .frow > label { flex: none; }
+.frows label.f-full { width: calc(24ch + 28px); }
+.form label.f-n input, .form label.f-n select { width: 100%; }
+.hint-pop { left: 0; right: auto; }

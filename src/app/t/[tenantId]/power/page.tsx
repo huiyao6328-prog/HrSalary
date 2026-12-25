@@ -18,6 +18,8 @@ export default function PowerPage() {
   const tenant = useTenant();
   const { t, nameOf } = useI18n();
   const equipment = useRows("equipment", tenant.id, [{ column: "code" }]);
+  const buildings = useRows("buildings", tenant.id);
+  const floors = useRows("building_floors", tenant.id);
   const depts = useRows("departments", tenant.id, [{ column: "sort_order" }, { column: "code" }]);
   const patterns = useRows("shift_patterns", tenant.id);
   const slots = useRows("shift_slots", tenant.id);
@@ -63,7 +65,7 @@ export default function PowerPage() {
           return {
             ...e,
             dept: nameIn(depts.rows, e.department_id),
-            place: [e.building, e.floor].filter(Boolean).join(" ") || "—",
+            place: [buildings.rows.find((x) => x.id === e.building_id), floors.rows.find((x) => x.id === e.floor_id)].filter(Boolean).map((r) => nameOf(r!)).join(" ") || "—",
             hours: h,
             fromShift,
             running,
