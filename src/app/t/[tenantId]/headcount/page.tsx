@@ -3,6 +3,7 @@
 import { ReactNode, useState } from "react";
 import { holdersByPosition } from "@/lib/assign";
 import { staffingLines } from "@/lib/equipment";
+import { ZoomBox } from "@/components/ZoomBox";
 import { useI18n } from "@/lib/i18n";
 import { useTenant } from "@/lib/tenant";
 import { Row, today, useRows } from "@/lib/useRows";
@@ -173,11 +174,11 @@ export default function HeadcountPage() {
           </button>
         </div>
       </div>
-      <div className="hc-scroll">
+      <ZoomBox>
         <div className={`hc ${dir}`}>
           <Branch n={root} top />
         </div>
-      </div>
+      </ZoomBox>
     </>
   );
 }

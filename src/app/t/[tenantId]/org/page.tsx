@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { holdersByPosition } from "@/lib/assign";
 import { resolveGrade } from "@/lib/competency";
+import { ZoomBox } from "@/components/ZoomBox";
 import { useI18n } from "@/lib/i18n";
 import { useTenant } from "@/lib/tenant";
 import { Row, codeName, today, useRows } from "@/lib/useRows";
@@ -13,6 +14,7 @@ export default function OrgChartPage() {
   const { t, nameOf } = useI18n();
   const [on, setOn] = useState(today());
   const [dept, setDept] = useState("");
+  const [dir, setDir] = useState<"list" | "v" | "h">("list");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const positions = useRows("job_positions", tenant.id, [{ column: "code" }]);
@@ -71,60 +73,68 @@ export default function OrgChartPage() {
     });
   }
 
-  function Node({ p, path }: { p: Row; path: Set<string> }) {
+  function Card({ p, kidsCount }: { p: Row; kidsCount: number }) {
     const hs = holders.get(p.id) ?? [];
     const primaryCount = hs.filter((h) => h.primary).length;
     const hc = p.headcount ?? 0;
     const state = primaryCount > hc ? "over" : primaryCount < hc ? "vacant" : "";
     const grade = resolveGrade(grades.rows, p.job_grade_id, on);
-    const kids = (children.get(p.id) ?? []).filter((c) => visible(c) && !path.has(c.id));
     const isCollapsed = collapsed.has(p.id);
     const where = [label(depts.rows, p.department_id), label(procs.rows, p.process_id)].filter(Boolean).join(" ・ ");
     return (
-      <li>
-        <div className={`org-node ${state}`}>
-          <div className="head">
-            <b>
-              {p.code} {nameOf(p)}
-            </b>
-            <span
-              className={`badge ${state === "over" ? "bad" : state === "vacant" ? "warn" : "ok"}`}
-              title={t("在職（主要任職）／編制", "Filled (primary) / headcount")}
-            >
-              {primaryCount}/{hc}
-            </span>
-          </div>
-          <div className="muted">
-            {where || t("未指定部門", "No department")}
-            {" ・ "}
-            {grade ? (
-              grade.code
-            ) : p.job_grade_id ? (
-              <span title={t("基準日沒有生效的職級版本", "No grade version in effect")}>{t("職級未生效", "Grade not in effect")}</span>
-            ) : (
-              t("未設職級", "No grade")
-            )}
-          </div>
-          <div className="holders">
-            {hs.length === 0 ? (
-              <span className="muted">{t("（出缺）", "(vacant)")}</span>
-            ) : (
-              hs.map(({ employee, primary }, i) => (
-                <span key={employee.id + String(primary)}>
-                  {i > 0 && t("、", ", ")}
-                  <Link href={`${base}/employees/${employee.id}`}>{employee.full_name}</Link>
-                  {!primary && <span className="muted">{t("（兼）", " (secondary)")}</span>}
-                </span>
-              ))
-            )}
-          </div>
-          {kids.length > 0 && (
-            <button className="toggle" onClick={() => toggle(p.id)}>
-              {isCollapsed ? t(`展開 ${kids.length} 個下屬職位`, `Show ${kids.length} reports`) : t("收合", "Collapse")}
-            </button>
+      <div className={`org-node ${state}`}>
+        <div className="head">
+          <b>
+            {p.code} {nameOf(p)}
+          </b>
+          <span
+            className={`badge ${state === "over" ? "bad" : state === "vacant" ? "warn" : "ok"}`}
+            title={t("在職（主要任職）／編制", "Filled (primary) / headcount")}
+          >
+            {primaryCount}/{hc}
+          </span>
+        </div>
+        <div className="muted">
+          {where || t("未指定部門", "No department")}
+          {" ・ "}
+          {grade ? (
+            grade.code
+          ) : p.job_grade_id ? (
+            <span title={t("基準日沒有生效的職級版本", "No grade version in effect")}>{t("職級未生效", "Grade not in effect")}</span>
+          ) : (
+            t("未設職級", "No grade")
           )}
         </div>
-        {kids.length > 0 && !isCollapsed && (
+        <div className="holders">
+          {hs.length === 0 ? (
+            <span className="muted">{t("（出缺）", "(vacant)")}</span>
+          ) : (
+            hs.map(({ employee, primary }, i) => (
+              <span key={employee.id + String(primary)}>
+                {i > 0 && t("、", ", ")}
+                <Link href={`${base}/employees/${employee.id}`}>{employee.full_name}</Link>
+                {!primary && <span className="muted">{t("（兼）", " (secondary)")}</span>}
+              </span>
+            ))
+          )}
+        </div>
+        {kidsCount > 0 && (
+          <button className="toggle" onClick={() => toggle(p.id)}>
+            {isCollapsed ? t(`展開 ${kidsCount} 個下屬職位`, `Show ${kidsCount} reports`) : t("收合", "Collapse")}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const kidsOf = (p: Row, path: Set<string>) => (children.get(p.id) ?? []).filter((c) => visible(c) && !path.has(c.id));
+
+  function Node({ p, path }: { p: Row; path: Set<string> }) {
+    const kids = kidsOf(p, path);
+    return (
+      <li>
+        <Card p={p} kidsCount={kids.length} />
+        {kids.length > 0 && !collapsed.has(p.id) && (
           <ul>
             {kids.map((c) => (
               <Node key={c.id} p={c} path={new Set([...path, p.id])} />
@@ -134,6 +144,27 @@ export default function OrgChartPage() {
       </li>
     );
   }
+
+  // 垂直／水平：和組織卡片圖同一套連線樣式（.hc-*）
+  function Branch({ p, path, top }: { p: Row; path: Set<string>; top?: boolean }) {
+    const kids = kidsOf(p, path);
+    const open = kids.length > 0 && !collapsed.has(p.id);
+    return (
+      <div className={`hc-branch ${top ? "top" : ""}`}>
+        {!top && <span className="hc-conn" />}
+        <Card p={p} kidsCount={kids.length} />
+        {open && <span className="hc-stub" />}
+        {open && (
+          <div className="hc-kids">
+            {kids.map((c) => (
+              <Branch key={c.id} p={c} path={new Set([...path, p.id])} />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+  const shownRoots = roots.filter(visible);
 
   return (
     <>
@@ -163,6 +194,13 @@ export default function OrgChartPage() {
           </select>
         </label>
         {collapsed.size > 0 && <button onClick={() => setCollapsed(new Set())}>{t("全部展開", "Expand all")}</button>}
+        <div className="seg" role="group" aria-label={t("排列方式", "Layout")}>
+          {(["list", "v", "h"] as const).map((d) => (
+            <button key={d} aria-pressed={dir === d} className={dir === d ? "primary" : ""} onClick={() => setDir(d)}>
+              {d === "list" ? t("清單", "List") : d === "v" ? t("垂直排列", "Vertical") : t("水平排列", "Horizontal")}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="stats">
         <div className="stat">
@@ -187,11 +225,31 @@ export default function OrgChartPage() {
       ) : dept && keep.size === 0 ? (
         <p className="muted">{t("這個部門沒有使用中的職位。", "This department has no active positions.")}</p>
       ) : (
-        <ul className="org" style={{ marginTop: 16 }}>
-          {roots.filter(visible).map((p) => (
-            <Node key={p.id} p={p} path={new Set()} />
-          ))}
-        </ul>
+        <div style={{ marginTop: 16 }}>
+          <ZoomBox>
+            {dir === "list" ? (
+              <ul className="org">
+                {shownRoots.map((p) => (
+                  <Node key={p.id} p={p} path={new Set()} />
+                ))}
+              </ul>
+            ) : (
+              <div className={`hc ${dir}`}>
+                {shownRoots.length === 1 ? (
+                  <Branch p={shownRoots[0]} path={new Set()} top />
+                ) : (
+                  <div className="hc-branch top">
+                    <div className="hc-kids" style={{ borderLeft: 0 }}>
+                      {shownRoots.map((p) => (
+                        <Branch key={p.id} p={p} path={new Set()} top />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </ZoomBox>
+        </div>
       )}
     </>
   );
