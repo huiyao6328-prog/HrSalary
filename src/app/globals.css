@@ -233,3 +233,14 @@ td code { overflow-wrap: anywhere; }
 .zoom-panel { display: flex; gap: 4px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 4px 6px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 .zoom-pct { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
 .hc .org-node { width: 260px; flex: none; }
+
+/* 編輯表單：固定欄數、短欄位窄輸入框、右上角 ? 說明 */
+.form .grid[data-cols="fixed"] { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+@media (max-width: 900px) { .form .grid[data-cols="fixed"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .form .grid[data-cols="fixed"] { grid-template-columns: 1fr; } }
+.form label { position: relative; }
+.form label.f-xs input { width: calc(6ch + 40px); max-width: 100%; }
+.form label.f-s input { width: calc(12ch + 28px); max-width: 100%; }
+.f-label { padding-right: 22px; }
+.hint-btn { position: absolute; top: 0; right: 0; width: 18px; height: 18px; padding: 0; border-radius: 50%; line-height: 1; font-size: 12px; font-weight: 700; color: var(--link); border-color: var(--link); background: var(--surface); }
+.hint-pop { position: absolute; z-index: 5; top: 22px; right: 0; width: max-content; max-width: 260px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 10px; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: calc(var(--fs) - 1px); line-height: 1.45; }

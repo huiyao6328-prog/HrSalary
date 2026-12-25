@@ -20,6 +20,10 @@ export type FieldDef = {
   placeholder?: string;
   hint?: string;
   hideInList?: boolean;
+  /** 表單裡留一格空白（只用在 formColumns 版面） */
+  gap?: boolean;
+  /** 輸入框寬度：xs = 約 6 個字元（數字、短代碼），s = 約 12 個字元；沒給時數字欄自動用 xs、日期用 s */
+  width?: "xs" | "s";
   hideInForm?: boolean;
   /** 排序用的值；沒給就用欄位原始值（選單欄位用選項文字） */
   sortValue?: (row: Row) => unknown;
@@ -65,6 +69,8 @@ type Props = {
   fixed?: Record<string, unknown>;
   /** 允許刪除（用於對應表；回傳確認文字，null 表示不需確認） */
   allowDelete?: (row: Row) => string | null;
+  /** 編輯表單固定幾欄（窄螢幕自動減少）；沒給就依寬度自動排 */
+  formColumns?: number;
 };
 
 type FormState = Record<string, string>;
@@ -118,6 +124,7 @@ export default function CrudTable({
   writeTable,
   fixed,
   allowDelete,
+  formColumns,
 }: Props) {
   const tenant = useTenant();
   const { t } = useI18n();
@@ -127,19 +134,21 @@ export default function CrudTable({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [hintOpen, setHintOpen] = useState<string | null>(null);
 
   const enColumns = useEnglishColumns(
     writeTable ?? table,
     fields.filter((f) => f.bilingual).map((f) => f.key)
   );
-  const listFields = fields.filter((f) => !f.hideInList);
-  const formFields = fields
+  const listFields = fields.filter((f) => !f.hideInList && !f.gap);
+  const layoutFields = fields
     .filter((f) => !f.hideInForm)
     .flatMap((f) =>
       f.bilingual && enColumns.includes(f.key)
         ? [f, { ...f, key: `${f.key}_en`, label: t(`${f.label}（英文）`, `${f.label} (English)`), required: false, placeholder: undefined, hint: undefined }]
         : [f]
     );
+  const formFields = layoutFields.filter((f) => !f.gap);
   const labels = activeField?.labels ?? {
     on: t("使用中", "Active"),
     off: t("已停用", "Inactive"),
@@ -305,17 +314,37 @@ export default function CrudTable({
   const formCard = form ? (
     <div className="card form">
       <h3>{editingId ? t("編輯", "Edit") : addText}</h3>
-      <div className="grid">
-        {formFields.map((fd) => (
-          <label key={fd.key}>
-            <span>
-              {fd.label}
-              {fd.required && <em className="req">*</em>}
-            </span>
-            {renderInput(fd)}
-            {fd.hint && <small className="muted">{fd.hint}</small>}
-          </label>
-        ))}
+      <div className="grid" style={formColumns ? ({ "--cols": formColumns } as React.CSSProperties) : undefined} data-cols={formColumns ? "fixed" : undefined}>
+        {layoutFields.map((fd) =>
+          fd.gap ? (
+            <div key={fd.key} aria-hidden="true" />
+          ) : (
+            <label key={fd.key} className={`f-${fd.width ?? (fd.type === "number" ? "xs" : fd.type === "date" ? "s" : "full")}`}>
+              <span className="f-label">
+                {fd.label}
+                {fd.required && <em className="req">*</em>}
+              </span>
+              {renderInput(fd)}
+              {fd.hint && (
+                <>
+                  <button
+                    type="button"
+                    className="hint-btn"
+                    aria-label={t("說明", "Help")}
+                    aria-expanded={hintOpen === fd.key}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setHintOpen(hintOpen === fd.key ? null : fd.key);
+                    }}
+                  >
+                    ?
+                  </button>
+                  {hintOpen === fd.key && <small className="hint-pop">{fd.hint}</small>}
+                </>
+              )}
+            </label>
+          )
+        )}
       </div>
       <div className="actions">
         <button className="primary" onClick={save} disabled={busy}>
