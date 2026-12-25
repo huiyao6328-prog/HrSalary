@@ -5,6 +5,7 @@ import CrudTable from "@/components/CrudTable";
 import { currentPrimary } from "@/lib/assign";
 import { dbErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import { exportRosterXlsx, monthDays } from "@/lib/rosterXlsx";
 import { addDaysIso, hhmm, mondayOf, patternHours, slotHours, weekDates } from "@/lib/shifts";
 import { supabase } from "@/lib/supabase";
 import { useTenant } from "@/lib/tenant";
@@ -24,6 +25,7 @@ export default function ShiftsPage() {
   const [deptId, setDeptId] = useState("");
   const [week, setWeek] = useState(mondayOf(today()));
   const [entries, setEntries] = useState<Row[]>([]);
+  const [exportMonth, setExportMonth] = useState(today().slice(0, 7));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const all = [depts, patterns, slots, positions, employees, assignments];
@@ -87,6 +89,54 @@ export default function ShiftsPage() {
             .upsert({ tenant_id: tenant.id, employee_id: empId, work_date: date, slot_id: next === REST ? null : next }, { onConflict: "tenant_id,employee_id,work_date" });
     if (res.error) setMsg(dbErrorMessage(res.error));
     else await loadEntries();
+    setBusy(false);
+  }
+
+  async function exportMonthXlsx() {
+    if (!dept || !pattern) return;
+    setBusy(true);
+    setMsg("");
+    const md = monthDays(exportMonth);
+    const { data, error } = await supabase
+      .from("roster_entries")
+      .select("*")
+      .eq("tenant_id", tenant.id)
+      .gte("work_date", md[0])
+      .lte("work_date", md[md.length - 1]);
+    if (error) {
+      setBusy(false);
+      return setMsg(dbErrorMessage(error));
+    }
+    // 匯出的人員：該月初或月底在這個部門有主要任職的在職員工
+    const first = md[0];
+    const last = md[md.length - 1];
+    const monthPeople = employees.rows.filter((e) => {
+      if (e.status !== "active") return false;
+      return [first, last].some((d) => {
+        const a = currentPrimary(assignments.rows, e.id, d);
+        return !!a && deptPositions.has(a.position_id);
+      });
+    });
+    const monthEntries = ((data ?? []) as Row[]).filter((e) => monthPeople.some((p) => p.id === e.employee_id));
+    const [y, m] = exportMonth.split("-");
+    await exportRosterXlsx({
+      title: t(`${nameOf(dept)}　${y} 年 ${Number(m)} 月班表`, `${nameOf(dept)} roster ${y}-${m}`),
+      month: exportMonth,
+      people: monthPeople.map((p) => ({ id: p.id, no: p.employee_no, name: p.full_name })),
+      slots: pSlots,
+      entries: monthEntries,
+      labels: {
+        employee: t("人員", "Employee"),
+        off: t("休", "Off"),
+        days: t("上班天數", "Work days"),
+        offDays: t("休息天數", "Off days"),
+        hours: t("工時", "Hours"),
+        shiftCol: t("班別", "Shift"),
+        filled: t("每天每班 已排／需求", "Filled / required per shift"),
+        legend: t("班別說明", "Shift legend"),
+      },
+      fileName: `roster_${dept.code}_${exportMonth}.xlsx`,
+    });
     setBusy(false);
   }
 
@@ -189,6 +239,13 @@ export default function ShiftsPage() {
             </b>
             <button onClick={() => setWeek(addDaysIso(week, 7))}>{t("下一週", "Next")}</button>
             <button onClick={() => setWeek(mondayOf(today()))}>{t("本週", "This week")}</button>
+            <span style={{ flex: 1 }} />
+            <label className="muted">
+              {t("匯出月份", "Month")} <input type="month" value={exportMonth} onChange={(e) => setExportMonth(e.target.value)} />
+            </label>
+            <button disabled={busy || !exportMonth} onClick={exportMonthXlsx}>
+              {t("匯出 Excel", "Export Excel")}
+            </button>
           </div>
           <div style={{ overflowX: "auto" }}>
             <table>
