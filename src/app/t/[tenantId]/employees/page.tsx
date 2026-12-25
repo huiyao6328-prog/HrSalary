@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import CrudTable from "@/components/CrudTable";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
@@ -9,13 +9,14 @@ import { useInlineAsk } from "@/components/InlineAsk";
 import { GridTable, GridTh, useGrid } from "@/components/DataGrid";
 import { useI18n } from "@/lib/i18n";
 import { useTenant } from "@/lib/tenant";
-import { Row, addDays, codeName, today, useRows } from "@/lib/useRows";
+import { Row, addDays, codeName, toOptions, today, useRows } from "@/lib/useRows";
 
 const isCurrent = (a: Row, on = today()) => a.effective_from <= on && (!a.effective_to || a.effective_to >= on);
 
 export default function EmployeesPage() {
   const tenant = useTenant();
-  const { t } = useI18n();
+  const { t, nameOf } = useI18n();
+  const buildings = useRows("buildings", tenant.id, [{ column: "sort_order" }, { column: "code" }]);
   const { rows, error, reload } = useRows("employees", tenant.id, [{ column: "employee_no" }]);
   const assignments = useRows("employee_assignments", tenant.id, [{ column: "effective_from", ascending: false }]);
   const positions = useRows("job_positions", tenant.id, [{ column: "code" }]);
@@ -62,20 +63,111 @@ export default function EmployeesPage() {
             activate: t("復職", "Rehire"),
           },
         }}
-        defaults={{ hire_date: today() }}
+        defaults={{ hire_date: today(), employment_type: "regular", nationality: t("台灣", "Taiwan") }}
+        formLayout={[
+          ["employee_no", "last_name", "middle_name", "first_name"],
+          ["english_name", "gender", "birth_date", "nationality"],
+          ["email", "personal_email", "mobile", "phone"],
+          ["address", "registered_address"],
+          ["emergency_name", "emergency_relation", "emergency_phone"],
+          ["hire_date", "employment_type", "probation_end"],
+          ["manager_employee_id", "work_building_id", "shift_type"],
+        ]}
         fields={[
-          { key: "employee_no", label: t("員工編號", "Employee no."), required: true },
+          { key: "employee_no", label: t("員工編號", "Employee no."), required: true, width: 10 },
           {
             key: "full_name",
             label: t("姓名", "Full name"),
-            required: true,
+            hideInForm: true,
             format: (r) => (
               <Link href={`/t/${tenant.id}/employees/${r.id}`} title={t("開啟個人頁", "Open profile")}>
                 {r.full_name}
               </Link>
             ),
           },
+          {
+            key: "last_name",
+            label: t("姓（Last name）", "Last name"),
+            formLabel: t("姓", "Last name"),
+            hideInList: true,
+            width: 12,
+            hint: t(
+              "中文姓名：姓填「王」、名填「小明」，複姓如歐陽整個填在姓。英文姓名：Last name 填 Smith、First name 填 John。顯示姓名由三格自動組合。舊資料的整串姓名目前放在「名」，請人資逐筆拆開。",
+              "Chinese: surname in Last name, given name in First name (compound surnames go entirely in Last name). Western: Smith / John. The display name is composed from the three boxes. Existing full names currently sit in First name; HR can split them one by one."
+            ),
+          },
+          { key: "middle_name", label: t("中間名（Middle name）", "Middle name"), formLabel: t("中間名", "Middle"), hideInList: true, width: 12, hint: t("大部分人沒有，空白即可。", "Most people have none; leave blank.") },
+          { key: "first_name", label: t("名（First name）", "First name"), formLabel: t("名", "First name"), required: true, hideInList: true, width: 12 },
+          { key: "english_name", label: t("英文姓名／暱稱", "English name / nickname"), formLabel: t("英文姓名", "English name"), width: 18 },
+          {
+            key: "gender",
+            label: t("性別", "Gender"),
+            type: "select",
+            hideInList: true,
+            width: 6,
+            options: [
+              { value: "male", label: t("男", "Male") },
+              { value: "female", label: t("女", "Female") },
+              { value: "other", label: t("其他", "Other") },
+            ],
+          },
+          { key: "birth_date", label: t("出生日期", "Birth date"), type: "date", hideInList: true },
+          { key: "nationality", label: t("國籍", "Nationality"), hideInList: true, width: 10 },
+          { key: "email", label: t("公司 Email", "Work email"), hideInList: true, width: 22 },
+          { key: "personal_email", label: t("個人 Email", "Personal email"), hideInList: true, width: 22 },
+          { key: "mobile", label: t("手機", "Mobile"), hideInList: true, width: 13 },
+          { key: "phone", label: t("市話", "Phone"), hideInList: true, width: 13 },
+          { key: "address", label: t("通訊地址", "Mailing address"), hideInList: true, width: 30 },
+          { key: "registered_address", label: t("戶籍地址", "Registered address"), hideInList: true, width: 30, hint: t("和通訊地址相同可以留空。", "Leave blank if the same as the mailing address.") },
+          { key: "emergency_name", label: t("緊急聯絡人", "Emergency contact"), hideInList: true, width: 12 },
+          { key: "emergency_relation", label: t("關係", "Relation"), hideInList: true, width: 8 },
+          { key: "emergency_phone", label: t("緊急聯絡電話", "Emergency phone"), hideInList: true, width: 13 },
           { key: "hire_date", label: t("到職日", "Hire date"), type: "date" },
+          {
+            key: "employment_type",
+            label: t("僱用類型", "Employment type"),
+            type: "select",
+            required: true,
+            width: 8,
+            options: [
+              { value: "regular", label: t("正職", "Regular") },
+              { value: "contract", label: t("約聘", "Contract") },
+              { value: "temp", label: t("臨時", "Temporary") },
+              { value: "dispatch", label: t("派遣", "Dispatched") },
+              { value: "intern", label: t("實習", "Intern") },
+            ],
+          },
+          { key: "probation_end", label: t("試用期結束日", "Probation ends"), type: "date", hideInList: true },
+          {
+            key: "manager_employee_id",
+            label: t("直屬主管", "Direct manager"),
+            type: "select",
+            hideInList: true,
+            excludeSelf: true,
+            width: 16,
+            options: toOptions(rows, (e) => `${e.employee_no} ${e.full_name}`, (e) => e.status === "active"),
+          },
+          {
+            key: "work_building_id",
+            label: t("工作地點（廠房）", "Work site"),
+            formLabel: t("工作地點", "Work site"),
+            type: "select",
+            hideInList: true,
+            width: 10,
+            options: toOptions(buildings.rows, (b) => nameOf(b), (b) => b.is_active),
+            hint: t("選項來自「生產資源 → 廠房與樓層」。", "Options come from Production → Buildings & floors."),
+          },
+          {
+            key: "shift_type",
+            label: t("班別類型", "Shift type"),
+            type: "select",
+            hideInList: true,
+            width: 8,
+            options: [
+              { value: "day", label: t("日班", "Day") },
+              { value: "rotating", label: t("輪班", "Rotating") },
+            ],
+          },
           {
             key: "current_position",
             label: t("目前主要職位", "Current primary position"),
@@ -100,15 +192,98 @@ export default function EmployeesPage() {
           },
         ]}
         expandRow={(r) => (
-          <AssignmentPanel
+          <>
+            <PrivatePanel employee={r} />
+            <AssignmentPanel
             employee={r}
             assignments={assignments.rows.filter((a) => a.employee_id === r.id)}
             positions={positions.rows}
             reload={assignments.reload}
           />
+          </>
         )}
       />
     </>
+  );
+}
+
+/** 身分證字號：另存在 employee_private，只有擁有者／管理者／人資讀得到（資料庫 RLS 擋；這裡也不顯示給其他角色） */
+function PrivatePanel({ employee }: { employee: Row }) {
+  const tenant = useTenant();
+  const { t } = useI18n();
+  const [value, setValue] = useState<string | null>(null);
+  const [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!tenant.canEdit) return;
+    let live = true;
+    supabase
+      .from("employee_private")
+      .select("national_id")
+      .eq("employee_id", employee.id)
+      .eq("tenant_id", tenant.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) setMsg(dbErrorMessage(error));
+        else setValue((data?.national_id as string | null) ?? "");
+      });
+    return () => {
+      live = false;
+    };
+  }, [employee.id, tenant.id, tenant.canEdit]);
+
+  if (!tenant.canEdit) return null;
+  const masked = value ? `${value.slice(0, 1)}＊＊＊＊＊＊${value.slice(-2)}` : t("（未填）", "(not set)");
+
+  async function save() {
+    setBusy(true);
+    setMsg("");
+    const id = draft.trim();
+    const { error } = await supabase
+      .from("employee_private")
+      .upsert({ employee_id: employee.id, tenant_id: tenant.id, national_id: id || null }, { onConflict: "employee_id" });
+    setBusy(false);
+    if (error) return setMsg(dbErrorMessage(error));
+    setValue(id);
+    setEdit(false);
+  }
+
+  return (
+    <div className="card" style={{ margin: "8px 0" }}>
+      <b>{t("身分證／居留證號", "National ID")}</b>{" "}
+      <span className="badge info">{t("敏感資料：僅擁有者、管理者、人資可見", "Sensitive: owner, admin and HR only")}</span>
+      {msg && <p className="error">{msg}</p>}
+      {value === null && !msg ? (
+        <span className="muted"> {t("載入中…", "Loading…")}</span>
+      ) : edit ? (
+        <div className="actions" style={{ marginTop: 6 }}>
+          <input value={draft} onChange={(e) => setDraft(e.target.value)} autoComplete="off" aria-label={t("身分證字號", "National ID")} />
+          <button className="primary" disabled={busy} onClick={save}>
+            {t("儲存", "Save")}
+          </button>
+          <button disabled={busy} onClick={() => setEdit(false)}>
+            {t("取消", "Cancel")}
+          </button>
+        </div>
+      ) : (
+        <span>
+          {" "}
+          <span className="mask">{masked}</span>{" "}
+          <button
+            onClick={() => {
+              setDraft(value ?? "");
+              setEdit(true);
+            }}
+          >
+            {t("修改", "Edit")}
+          </button>
+        </span>
+      )}
+    </div>
   );
 }
 

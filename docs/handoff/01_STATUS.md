@@ -1,6 +1,6 @@
 # 目前狀態（只保留最新進度；完成的事直接刪掉；一頁為限）
 
-最後更新：2026-12-25（帳號 A）｜分支 `claude/acct-a-equipment-layout` 待使用者說「合併進 main」（疊著 `acct-a-zoom`、`acct-a-wide-table`，三者一起進）；其餘分支已合併。
+最後更新：2026-12-25（帳號 A）｜分支 `claude/acct-a-employee-profile` 待使用者說「合併進 main」（員工基本資料，migration 已套用）；分支 `claude/acct-a-equipment-layout` 待使用者說「合併進 main」（疊著 `acct-a-zoom`、`acct-a-wide-table`，三者一起進）；其餘分支已合併。
 資料庫介面與 migration 清單 → `docs/DATABASE.md`；歷史 → `docs/CHANGELOG.md`；決策與原因 → `02_DECISIONS.md`。
 
 ## 1. 目前架構（只寫與昨天不同的）
