@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
-import CrudTable from "@/components/CrudTable";
+import CrudTable, { FieldDef } from "@/components/CrudTable";
 import EmployeeCsv from "@/components/EmployeeCsv";
 import EmployeeProfilePanel from "@/components/EmployeeProfilePanel";
 import { supabase } from "@/lib/supabase";
@@ -24,66 +24,40 @@ export default function EmployeesPage() {
   const assignments = useRows("employee_assignments", tenant.id, [{ column: "effective_from", ascending: false }]);
   const positions = useRows("job_positions", tenant.id, [{ column: "code" }]);
 
+  // 列表只顯示職稱，不帶編碼
   const positionName = (id: string) => {
     const p = positions.rows.find((x) => x.id === id);
-    return p ? codeName(p) : "—";
+    return p ? nameOf(p) : "—";
   };
+  const [tab, setTab] = useState<"list" | "edit">("list");
+  const [sel, setSel] = useState<string | null>(null); // null = 新增
+  const [seq, setSeq] = useState(0);
+  const selRow = sel ? rows.find((r) => r.id === sel) ?? null : null;
+  const open = (r: Row | null) => {
+    setSel(r?.id ?? null);
+    setSeq((n) => n + 1);
+    setTab("edit");
+  };
+  const tabBtn = (id: "list" | "edit", label: string, disabled = false) => (
+    <button
+      role="tab"
+      aria-selected={tab === id}
+      className={tab === id ? "primary" : ""}
+      disabled={disabled}
+      onClick={() => setTab(id)}
+      style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}
+    >
+      {label}
+    </button>
+  );
 
-  return (
-    <>
-      <h1>{t("員工與任職", "Employees & assignments")}</h1>
-      <p className="muted">
-        {t(
-          "只存最少個資。員工離職請按「離職」，不要刪除；任職與製程負責人紀錄會自動結束。任職採歷史紀錄：調職是結束舊任職、新增新任職，薪資與績效才能回溯當時的職位。",
-          "Only minimal personal data is stored. When someone leaves, use Leave instead of deleting; their assignments and process-owner records end automatically. Assignments keep history: a transfer ends the old assignment and adds a new one, so pay and performance can be traced to the position held at the time."
-        )}
-      </p>
-      {(error || assignments.error || positions.error) && (
-        <p className="error">{error || assignments.error || positions.error}</p>
-      )}
-      {tenant.canEdit && (
-        <>
-          <div className="actions">
-            <button onClick={() => setCsvOpen(!csvOpen)} aria-expanded={csvOpen}>
-              {csvOpen ? t("收起匯入／匯出", "Hide import / export") : t("匯入／匯出 CSV", "Import / export CSV")}
-            </button>
-          </div>
-          {csvOpen && <EmployeeCsv employees={rows} buildings={buildings.rows} ready={!loading && !buildings.loading} onDone={reload} />}
-        </>
-      )}
-      <CrudTable
-        table="employees"
-        rows={rows}
-        reload={async () => {
-          await reload();
-          await assignments.reload();
-        }}
-        confirmDeactivate={(r) =>
-          t(
-            `確定將「${r.full_name}」設為離職？\n\n今天起，他的任職與製程負責人紀錄會自動結束。`,
-            `Mark ${r.full_name} as left?\n\nTheir assignments and process-owner records will end automatically as of today.`
-          )
-        }
-        addLabel={t("新增員工", "Add employee")}
-        activeField={{
-          key: "status",
-          on: "active",
-          off: "inactive",
-          labels: {
-            on: t("在職", "Employed"),
-            off: t("離職", "Left"),
-            deactivate: t("離職", "Leave"),
-            activate: t("復職", "Rehire"),
-          },
-        }}
-        defaults={{ hire_date: today(), employment_type: "regular" }}
-        formLayout={[
-          ["employee_no", "last_name", "middle_name", "first_name"],
-          ["english_name", "email"],
-          ["hire_date", "employment_type", "probation_end"],
-          ["manager_employee_id", "work_building_id", "shift_type"],
-        ]}
-        fields={[
+
+  const defaults = { hire_date: today(), employment_type: "regular" };
+  const formLayout = [
+    ["employee_no", "last_name", "middle_name", "first_name", "english_name", "email"],
+    ["hire_date", "employment_type", "probation_end", "manager_employee_id", "work_building_id", "shift_type"],
+  ];
+  const fields: FieldDef[] = [
           { key: "employee_no", label: t("員工編號", "Employee no."), required: true, width: 10 },
           {
             key: "full_name",
@@ -108,7 +82,14 @@ export default function EmployeesPage() {
           },
           { key: "middle_name", label: t("中間名（Middle name）", "Middle name"), formLabel: t("中間名", "Middle"), hideInList: true, width: 12, hint: t("大部分人沒有，空白即可。", "Most people have none; leave blank.") },
           { key: "first_name", label: t("名（First name）", "First name"), formLabel: t("名", "First name"), required: true, hideInList: true, width: 12 },
-          { key: "english_name", label: t("英文姓名／暱稱", "English name / nickname"), formLabel: t("英文姓名", "English name"), width: 18 },
+          {
+      key: "english_name",
+      label: t("英文姓名／暱稱", "English name / nickname"),
+      formLabel: t("英文姓名（自動）", "English name (auto)"),
+      width: 18,
+      computed: (f) => `${f.first_name ?? ""} ${f.last_name ?? ""}`.trim(),
+      hint: t("自動等於「名＋姓」，不能手動修改。", "Always First name + Last name; not editable."),
+    },
           { key: "email", label: t("公司 Email", "Work email"), hideInList: true, width: 22 },
           { key: "hire_date", label: t("到職日", "Hire date"), type: "date" },
           {
@@ -178,20 +159,103 @@ export default function EmployeesPage() {
               );
             },
           },
-        ]}
-        expandRow={(r) => (
-          <>
-            <EmployeeProfilePanel employeeId={r.id} />
-            <PrivatePanel employee={r} />
-            <AssignmentPanel
-            employee={r}
-            assignments={assignments.rows.filter((a) => a.employee_id === r.id)}
-            positions={positions.rows}
-            reload={assignments.reload}
-          />
-          </>
+        ];
+
+  return (
+    <>
+      <h1>{t("員工與任職", "Employees & assignments")}</h1>
+      <p className="muted">
+        {t(
+          "只存最少個資。員工離職請按「離職」，不要刪除；任職與製程負責人紀錄會自動結束。任職採歷史紀錄：調職是結束舊任職、新增新任職，薪資與績效才能回溯當時的職位。",
+          "Only minimal personal data is stored. When someone leaves, use Leave instead of deleting; their assignments and process-owner records end automatically. Assignments keep history: a transfer ends the old assignment and adds a new one, so pay and performance can be traced to the position held at the time."
         )}
+      </p>
+      {(error || assignments.error || positions.error) && (
+        <p className="error">{error || assignments.error || positions.error}</p>
+      )}
+      <div role="tablist" className="actions" style={{ marginBottom: 0 }}>
+        {tabBtn("list", t("員工清單", "Employee list"))}
+        {tabBtn(
+          "edit",
+          tab === "edit" ? `${t("員工資料", "Employee profile")}：${sel ? selRow?.full_name ?? "" : t("新增員工", "New employee")}` : t("員工資料", "Employee profile"),
+          tab !== "edit"
+        )}
+      </div>
+      <div style={{ borderTop: "2px solid var(--tab-line, #1f6b3a)", marginBottom: 12 }} />
+      {tab === "edit" && (sel ? selRow : true) && (
+        <>
+          <CrudTable
+            key={seq}
+            table="employees"
+            rows={rows}
+            reload={reload}
+            fields={fields}
+            defaults={defaults}
+            formLayout={formLayout}
+            formOnly={{
+              row: selRow,
+              title: sel ? `${selRow?.employee_no ?? ""}　${selRow?.full_name ?? ""}` : t("新增員工", "Add employee"),
+              onSaved: (id) => setSel(id),
+              onCancel: () => setTab("list"),
+            }}
+          />
+          {sel && selRow && (
+            <>
+              <EmployeeProfilePanel employeeId={selRow.id} />
+              <PrivatePanel employee={selRow} />
+              <AssignmentPanel
+                employee={selRow}
+                assignments={assignments.rows.filter((a) => a.employee_id === selRow.id)}
+                positions={positions.rows}
+                reload={assignments.reload}
+              />
+            </>
+          )}
+          {!sel && <p className="muted">{t("儲存後才能維護聯絡資料、身分證與任職紀錄。", "Save first; then you can maintain contact data, national ID and assignments.")}</p>}
+        </>
+      )}
+      {tab === "list" && tenant.canEdit && (
+        <>
+          <div className="actions">
+            <button onClick={() => setCsvOpen(!csvOpen)} aria-expanded={csvOpen}>
+              {csvOpen ? t("收起匯入／匯出", "Hide import / export") : t("匯入／匯出 CSV", "Import / export CSV")}
+            </button>
+          </div>
+          {csvOpen && <EmployeeCsv employees={rows} buildings={buildings.rows} ready={!loading && !buildings.loading} onDone={reload} />}
+        </>
+      )}
+      {tab === "list" && (
+      <CrudTable
+        table="employees"
+        rows={rows}
+        reload={async () => {
+          await reload();
+          await assignments.reload();
+        }}
+        confirmDeactivate={(r) =>
+          t(
+            `確定將「${r.full_name}」設為離職？\n\n今天起，他的任職與製程負責人紀錄會自動結束。`,
+            `Mark ${r.full_name} as left?\n\nTheir assignments and process-owner records will end automatically as of today.`
+          )
+        }
+        addLabel={t("新增員工", "Add employee")}
+        activeField={{
+          key: "status",
+          on: "active",
+          off: "inactive",
+          labels: {
+            on: t("在職", "Employed"),
+            off: t("離職", "Left"),
+            deactivate: t("離職", "Leave"),
+            activate: t("復職", "Rehire"),
+          },
+        }}
+        openRow={open}
+        fields={fields}
+        defaults={defaults}
+        formLayout={formLayout}
       />
+      )}
     </>
   );
 }

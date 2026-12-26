@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, ReactNode, useEffect, useState } from "react";
+import { Fragment, ReactNode, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage } from "@/lib/errors";
 import { useTenant } from "@/lib/tenant";
@@ -38,6 +38,8 @@ export type FieldDef = {
   /** 資料雙語：資料表有 `${key}_en` 欄位時，表單自動多一格英文 */
   bilingual?: boolean;
   format?: (row: Row) => ReactNode;
+  /** 唯讀、由其他欄位自動算出的欄位（表單只顯示、不能改；存檔時寫入算出的值） */
+  computed?: (form: Record<string, string>) => string;
 };
 
 export type ActiveField = {
@@ -79,6 +81,10 @@ type Props = {
   formColumns?: number;
   /** 表單的列：每列是欄位 key 的清單，一列一組，欄寬各自依內容；沒列到的欄位放最後一列 */
   formLayout?: string[][];
+  /** 提供後：列表最前面多一個編輯圖示，按下去交給外面處理（不在原列展開）；列尾的「編輯」「明細」按鈕隱藏，「新增」也交給外面（傳入 null） */
+  openRow?: (row: Row | null) => void;
+  /** 提供後：只畫這一筆（或新增）的編輯表單，不畫列表。儲存鍵放在表單右上方 */
+  formOnly?: { row: Row | null; onSaved: (id: string) => void; onCancel: () => void; title?: string };
 };
 
 type FormState = Record<string, string>;
@@ -134,11 +140,14 @@ export default function CrudTable({
   allowDelete,
   formColumns,
   formLayout,
+  openRow,
+  formOnly,
 }: Props) {
   const tenant = useTenant();
   const { t } = useI18n();
   const [form, setForm] = useState<FormState | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -165,6 +174,16 @@ export default function CrudTable({
     activate: t("啟用", "Activate"),
   };
   const addText = addLabel ?? t("新增", "Add");
+  const formInit = useRef(false);
+  useEffect(() => {
+    if (!formOnly || formInit.current) return;
+    formInit.current = true;
+    const f: FormState = {};
+    for (const fd of formFields) f[fd.key] = formOnly.row ? toFormValue(fd, formOnly.row[fd.key]) : defaults[fd.key] ?? "";
+    setForm(f);
+    setEditingId(formOnly.row?.id ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formOnly]);
   const isActive = (r: Row) => !activeField || r[activeField.key] === activeField.on;
   const grid = useGrid();
   const { ask, panel, has } = useInlineAsk();
@@ -215,7 +234,7 @@ export default function CrudTable({
     const payload: Record<string, unknown> = {};
     for (const fd of formFields) {
       if (editingId && fd.createOnly) continue;
-      payload[fd.key] = toDbValue(fd, form[fd.key] ?? "");
+      payload[fd.key] = toDbValue(fd, fd.computed ? fd.computed(form) : form[fd.key] ?? "");
     }
     const invalid = validate?.(payload, editingId);
     if (invalid) return setMsg(invalid);
@@ -229,9 +248,16 @@ export default function CrudTable({
     }
     await reload();
     setBusy(false);
+    setMsg("");
+    if (formOnly) {
+      const id = (res.data[0] as { id: string }).id;
+      setEditingId(id);
+      setSavedAt(true);
+      formOnly.onSaved(id);
+      return;
+    }
     setForm(null);
     setEditingId(null);
-    setMsg("");
   }
 
   async function toggleActive(row: Row) {
@@ -285,6 +311,7 @@ export default function CrudTable({
         return n;
       });
     const disabled = !!editingId && fd.createOnly;
+    if (fd.computed) return <input value={fd.computed(form ?? {})} readOnly tabIndex={-1} aria-readonly="true" style={{ background: "var(--line-soft, #eef1f4)" }} />;
     if (fd.type === "select") {
       const opts = (fd.optionsFn ? fd.optionsFn(form ?? {}) : fd.options ?? []).filter(
         (o) => !(fd.excludeSelf && o.value === editingId) && (!o.inactive || o.value === value)
@@ -323,11 +350,42 @@ export default function CrudTable({
     return String(v);
   }
 
-  const colCount = listFields.length + 1 + (activeField ? 1 : 0);
+  const colCount = listFields.length + 1 + (activeField ? 1 : 0) + (openRow ? 1 : 0);
+
+  const formButtons = (
+    <div className="actions" style={formOnly ? { margin: 0, alignItems: "center" } : undefined}>
+      {formOnly && savedAt && <span className="badge ok">{t("已儲存", "Saved")}</span>}
+      {(!formOnly || tenant.canEdit) && (
+        <button className="primary" onClick={save} disabled={busy}>
+          {busy ? t("儲存中…", "Saving…") : t("儲存", "Save")}
+        </button>
+      )}
+      <button
+        onClick={() => {
+          if (formOnly) return formOnly.onCancel();
+          setForm(null);
+          setEditingId(null);
+          setMsg("");
+        }}
+        disabled={busy}
+      >
+        {formOnly ? t("回清單", "Back to list") : t("取消", "Cancel")}
+      </button>
+    </div>
+  );
 
   const formCard = form ? (
     <div className="card form">
-      <h3>{editingId ? t("編輯", "Edit") : addText}</h3>
+      {formOnly ? (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
+          <h3 style={{ margin: 0 }}>{formOnly.title ?? (editingId ? t("編輯", "Edit") : addText)}</h3>
+          {formButtons}
+        </div>
+      ) : (
+        <h3>{editingId ? t("編輯", "Edit") : addText}</h3>
+      )}
+      {formOnly && msg && <p className="error">{msg}</p>}
+      <fieldset disabled={!!formOnly && !tenant.canEdit} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       {(() => {
         const field = (fd: FieldDef) =>
           fd.gap ? (
@@ -392,29 +450,18 @@ export default function CrudTable({
           </div>
         );
       })()}
-      <div className="actions">
-        <button className="primary" onClick={save} disabled={busy}>
-          {busy ? t("儲存中…", "Saving…") : t("儲存", "Save")}
-        </button>
-        <button
-          onClick={() => {
-            setForm(null);
-            setEditingId(null);
-            setMsg("");
-          }}
-          disabled={busy}
-        >
-          {t("取消", "Cancel")}
-        </button>
-      </div>
+      </fieldset>
+      {!formOnly && formButtons}
     </div>
   ) : null;
+
+  if (formOnly) return <div>{formCard}</div>;
 
   return (
     <div>
       <div className="toolbar">
         {tenant.canEdit && !form && (
-          <button className="primary" onClick={openCreate}>
+          <button className="primary" onClick={() => (openRow ? openRow(null) : openCreate())}>
             ＋ {addText}
           </button>
         )}
@@ -442,6 +489,7 @@ export default function CrudTable({
       <GridTable grid={grid}>
         <thead>
           <tr>
+            {openRow && <GridTh grid={grid} id="__open" sortable={false} resizable={false} />}
             {listFields.map((fd) => (
               <GridTh key={fd.key} grid={grid} id={fd.key} size={fd.type === "number" || fd.type === "date" || /(^|_)(code|no|order|level|sequence|sort)/i.test(fd.key) ? "min" : "auto"}>
                 {fd.label}
@@ -471,21 +519,38 @@ export default function CrudTable({
             ) : (
             <Fragment key={row.id}>
               <tr className={isActive(row) ? "" : "inactive"}>
+                {openRow && (
+                  <td style={{ width: 44, whiteSpace: "nowrap" }}>
+                    <button
+                      onClick={() => openRow(row)}
+                      aria-label={t("編輯／詳細資料", "Edit / details")}
+                      title={t("編輯／詳細資料", "Edit / details")}
+                      style={{ width: 34, height: 34, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                    </button>
+                  </td>
+                )}
                 {listFields.map((fd) => (
                   <td key={fd.key}>{renderCell(fd, row)}</td>
                 ))}
                 {activeField && <td>{isActive(row) ? <span className="badge ok">{labels.on}</span> : <span className="badge">{labels.off}</span>}</td>}
                 <td className="row-actions">
-                  {expandRow && (
+                  {expandRow && !openRow && (
                     <button onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}>
                       {expandedId === row.id ? t("收合", "Collapse") : t("明細", "Details")}
                     </button>
                   )}
                   {tenant.canEdit && (
                     <>
-                      <button onClick={() => openEdit(row)} disabled={busy}>
-                        {t("編輯", "Edit")}
-                      </button>
+                      {!openRow && (
+                        <button onClick={() => openEdit(row)} disabled={busy}>
+                          {t("編輯", "Edit")}
+                        </button>
+                      )}
                       {activeField && (
                         <button onClick={() => toggleActive(row)} disabled={busy}>
                           {isActive(row) ? labels.deactivate : labels.activate}
